@@ -6,6 +6,8 @@ No account, no ads, no tracking. The app has no internet permission, so your dat
 
 > **Status:** v0.1.1. It builds and its logic is covered by unit tests, but it has **not been run on a real phone or emulator**. Expect rough edges on first install. See [Not yet verified](#not-yet-verified).
 
+**[⬇ Download the latest APK](https://github.com/shwwwna/unscroll/releases/latest/download/Unscroll.apk)** · [All releases](https://github.com/shwwwna/unscroll/releases)
+
 ## Features
 
 **Screen time and goal**
@@ -38,7 +40,7 @@ No account, no ads, no tracking. The app has no internet permission, so your dat
 
 ## Install
 
-1. Copy `Unscroll-0.1.1.apk` to your phone and open it. Allow installing from that source when Android asks.
+1. On your phone, open the [download link](https://github.com/shwwwna/unscroll/releases/latest/download/Unscroll.apk) and open the downloaded file. Allow installing from that source when Android asks.
 2. Open Unscroll and follow the setup. It asks for:
    - **Usage access**: measures screen time.
    - **Accessibility service**: detects which app is open, blocks apps, and leaves Shorts and Reels screens.
@@ -170,3 +172,13 @@ If something misbehaves, the most likely fixes are: allow restricted settings (A
 ## Credits
 
 Icons: Material Icons, round style (Apache License 2.0). Inspired by the general idea of gamified screen-time apps; all code, names and design here are original.
+
+### Publishing a release
+
+Pushing a version tag builds a signed APK on GitHub Actions and publishes it as a release; the download link above then points at it.
+
+```bash
+git tag v0.1.2 && git push origin v0.1.2
+```
+
+Bump `versionCode` and `versionName` in `androidApp/build.gradle.kts` first. CI signs with the `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` repository secrets (the keystore, base64-encoded, and its password; key alias `unscroll`).

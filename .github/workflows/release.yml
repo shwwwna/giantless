@@ -1,0 +1,48 @@
+# Push a tag like v0.1.2 to build a signed APK and publish it as a GitHub Release.
+name: Release APK
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Set up signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > release.jks
+          cat > keystore.properties <<EOF
+          storeFile=release.jks
+          storePassword=$KEYSTORE_PASSWORD
+          keyAlias=unscroll
+          keyPassword=$KEYSTORE_PASSWORD
+          EOF
+
+      - name: Build APK
+        run: ./gradlew :androidApp:assembleRelease
+
+      # Unscroll.apk keeps a fixed name so releases/latest/download/Unscroll.apk always works.
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp androidApp/build/outputs/apk/release/androidApp-release.apk Unscroll.apk
+          cp Unscroll.apk "Unscroll-${GITHUB_REF_NAME#v}.apk"
+          gh release create "$GITHUB_REF_NAME" Unscroll.apk "Unscroll-${GITHUB_REF_NAME#v}.apk" \
+            --title "Unscroll $GITHUB_REF_NAME" --generate-notes
