@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Unscroll</string>
+    <string name="accessibility_description">Unscroll uses this to see which app is open so it can block distracting apps during focus sessions, schedules and limits, and to leave Shorts and Reels screens. It only acts on apps you choose to block. Nothing is collected or sent anywhere.</string>
+    <string name="accessibility_summary">Blocks distracting apps, Shorts and Reels</string>
+    <string name="admin_description">Stops Unscroll from being uninstalled until you turn this off in Unscroll\'s settings.</string>
+    <string name="admin_disable_warning">Turning this off lets Unscroll be uninstalled. Your blocks will keep working until you do.</string>
+</resources>

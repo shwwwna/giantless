@@ -1,0 +1,55 @@
+package app.unscroll.android
+
+import android.Manifest
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import app.unscroll.ExternalDestination
+import app.unscroll.ui.UnscrollApp
+
+class MainActivity : ComponentActivity() {
+    private val app get() = UnscrollApplication.from(this)
+
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        app.bridge.refreshPermissions()
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        handleIntent(intent)
+        setContent { UnscrollApp(app.graph) }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        app.bridge.notificationPermissionRequester = {
+            if (Build.VERSION.SDK_INT >= 33) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        app.bridge.refreshPermissions()
+    }
+
+    override fun onPause() {
+        app.bridge.notificationPermissionRequester = null
+        super.onPause()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        val dest = intent?.getStringExtra(EXTRA_DEST)?.let { runCatching { ExternalDestination.valueOf(it) }.getOrNull() } ?: return
+        intent.removeExtra(EXTRA_DEST)
+        app.graph.externalNav.value = dest
+    }
+
+    companion object {
+        const val EXTRA_DEST = "dest"
+    }
+}

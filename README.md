@@ -1,0 +1,172 @@
+# Unscroll
+
+A personal, free screen-time app for Android. It blocks distracting apps, backs you out of Shorts and Reels inside apps, and turns staying under your daily goal into a game with streaks, XP, coins and weekly tiers.
+
+No account, no ads, no tracking. The app has no internet permission, so your data cannot leave the phone.
+
+> **Status:** v0.1.1. It builds and its logic is covered by unit tests, but it has **not been run on a real phone or emulator**. Expect rough edges on first install. See [Not yet verified](#not-yet-verified).
+
+## Features
+
+**Screen time and goal**
+- Daily screen-time goal, measured from Android's usage statistics (the same source Digital Wellbeing uses).
+- Heads-up notification when you get close to the goal, and optional "block at goal" for distracting apps.
+- Apps can be left out of the goal (maps, music, work apps).
+
+**Blocking**
+- Focus sessions (25, 45, 60 or 90 minutes). Strict sessions can't be ended early.
+- Schedules (bedtime, work hours, any days and times), strict or regular.
+- Per-app limits: daily time budget, opens per day with a set number of minutes per open, or blocked completely.
+- Before opening a limited app, you're asked why. It opens only after you pick or type a reason.
+- Breaks cost coins (5 min for 10 coins, 15 min for 25). Strict blocks can't be broken.
+- Strict mode protection: while a strict session or schedule runs, Unscroll closes Android's settings pages for Unscroll (app info, accessibility, uninstall), so it can't be switched off in a weak moment.
+- Optional uninstall protection (device admin with no policies).
+
+**Shorts and Reels**
+- Blocks YouTube Shorts, Instagram Reels, Facebook Reels and Snapchat Spotlight by pressing Back the moment they open. The rest of each app keeps working.
+- TikTok can be blocked as a whole app.
+- Detection rules are editable. If an app update breaks a rule, use the **capture tool**: start a capture, open the screen that slipped through, tap the floating Capture button, then pick what identifies that screen.
+
+**Game**
+- Streaks with lives: you start with 2 lives and earn one every 7 goal days (up to 3). A missed day uses a life instead of breaking the streak.
+- XP and levels, coins, streak milestones (3, 7, 14, 30, 60, 100, 365 days).
+- Weekly tiers (Bronze to Diamond), measured only against your own previous weeks.
+- Reward shop: rewards you define, bought with coins.
+
+**Honor jar (optional)**
+- Put money on your goal. Each missed day adds your stake to a jar, and ending a regular session early can add a fee. Unscroll never moves money: it reminds you to pay whoever you chose, and you mark it paid.
+
+## Install
+
+1. Copy `Unscroll-0.1.1.apk` to your phone and open it. Allow installing from that source when Android asks.
+2. Open Unscroll and follow the setup. It asks for:
+   - **Usage access**: measures screen time.
+   - **Accessibility service**: detects which app is open, blocks apps, and leaves Shorts and Reels screens.
+   - **Notifications**: session timer, goal heads-up, daily results.
+   - **Unrestricted battery**: stops Android from putting the blocker to sleep.
+   - **Uninstall protection**: optional.
+3. **Android 13 and newer:** sideloaded apps can't turn on an accessibility service until you allow it. If the switch is greyed out or you see "Restricted setting":
+   open **Settings > Apps > Unscroll**, tap **⋮** (top right), choose **Allow restricted settings**, then turn on the service again.
+   If the switch still won't turn on, see [Accessibility won't turn on](#accessibility-wont-turn-on).
+4. On Xiaomi, Samsung, Oppo, Vivo and similar phones, also allow **Autostart** and turn off battery optimisation for Unscroll. Otherwise the phone may stop the blocker in the background.
+
+Your first day is a warm-up and isn't scored. Scoring starts at the next midnight.
+
+## Accessibility won't turn on
+
+1. Tap the Unscroll switch once (a "Restricted setting" dialog appears), then go to **Settings > Apps > Unscroll > ⋮ > Allow restricted settings**. The option only appears after that first attempt.
+2. Close Settings completely (swipe it out of recents), reopen it, and go to **Accessibility > Installed apps (or Downloaded apps) > Unscroll**.
+3. If the Allow button in the confirmation dialog does nothing, a screen-overlay app is interfering. Turn off overlays (Messenger bubbles, screen filters, floating tools) and retry.
+4. If it turns on and straight back off, or says "Not working": reboot once, then retry. Also exclude Unscroll from battery optimisation and allow Autostart.
+5. Android 16 Advanced Protection blocks accessibility services that aren't accessibility tools. Turn it off for the setup.
+6. Last resort, from a computer with USB debugging on (this adds Unscroll to the enabled list; check the current value first so you don't overwrite other services):
+
+```bash
+adb shell appops set app.unscroll ACCESS_RESTRICTED_SETTINGS allow
+adb shell settings get secure enabled_accessibility_services
+adb shell settings put secure enabled_accessibility_services "<existing>:app.unscroll/app.unscroll.android.GuardService"
+adb shell settings put secure accessibility_enabled 1
+```
+
+## How scoring works
+
+- Each day is scored after it ends.
+- Under your goal: +50 XP and +10 coins, plus 1 XP per minute under (up to 100) and 1 coin per 10 minutes under (up to 10).
+- Over your goal: a life saves the streak. With no lives left, the streak resets.
+- Finished focus sessions pay XP and coins. Strict sessions pay 50% more XP and 1 extra coin.
+- Closing a blocked app instead of taking a break earns 1 coin, up to 5 a day.
+- Tiers: move up by meeting your goal on 5 or more days of a week, or by cutting your daily average by 10% versus the week before. Drop a tier if you meet it on 2 or fewer days and your average got worse (or there is no earlier week to compare with). A week needs at least 4 days of data to count.
+- Honor jar: a missed day adds the stake even when a life saves the streak.
+
+All numbers are in `shared/src/commonMain/kotlin/app/unscroll/domain/game/Game.kt` (`GameRules`).
+
+## Shorts and Reels rules
+
+Built-in rules (Focus > Shorts & Reels > Detection rules):
+
+| App | Match | Pattern |
+|---|---|---|
+| YouTube | View ID | `reel_player_page_container`, `reel_recycler` |
+| Instagram | View ID | `clips_viewer_view_pager` |
+| Snapchat | View ID | `spotlight_container` |
+| Facebook | Description contains | `FbShortsComposerAttachmentComponentSpec` |
+| Facebook | Description starts with (selected tab only) | `Reels,` |
+
+These were taken from open-source blockers updated in late 2026. Apps rename their screens in updates, so a rule can stop working without warning. When one does, capture the screen and add a rule; **Reset** restores the built-in set. The Facebook rules rely on on-screen labels and work best with Facebook set to English.
+
+If a rule keeps matching after Back (for example a Shorts tab that is the app's first screen), Unscroll escalates to the home screen after three tries.
+
+## If you lock yourself out
+
+Strict mode is meant to be hard to escape, but there is always a way out:
+- Strict sessions end on their own (90 minutes at most).
+- Strict schedules always have an end time. All-day schedules can't be strict.
+- Last resort: reboot into **safe mode** (on most phones, press and hold **Power off** on the power menu). Third-party accessibility services don't run in safe mode, so you can turn off uninstall protection or uninstall Unscroll from Settings.
+
+## Privacy
+
+- No `INTERNET` permission. Nothing is uploaded, and there is no analytics.
+- The accessibility service reads screen structure only to identify the app in front, look for the Shorts and Reels patterns above, and (in strict mode) check whether a Settings page mentions Unscroll. Nothing is stored except the result of a capture you start yourself.
+- All data lives in a local database. **Settings > Export my data** produces a JSON file you can share or keep.
+- Android cloud backup is off.
+
+## Build from source
+
+Requirements: JDK 17 or newer, Android SDK with platform 36 (`ANDROID_HOME` or `local.properties` with `sdk.dir`).
+
+```bash
+./gradlew :shared:testDebugUnitTest       # unit tests for the engines (43 tests)
+./gradlew :androidApp:assembleRelease     # APK in androidApp/build/outputs/apk/release/
+./gradlew :androidApp:testDebugUnitTest   # renders every screen to androidApp/build/screenshots/ (Robolectric)
+```
+
+### Signing and updates
+
+Android installs an update only if it's signed with the same key as the installed app. Release builds read their key from `keystore.properties` in the project root:
+
+```properties
+storeFile=unscroll-release.jks
+storePassword=...
+keyAlias=unscroll
+keyPassword=...
+```
+
+Both files are git-ignored. Keep them somewhere safe: without them, a new build can't be installed over the current one, and you'd have to uninstall first, which deletes your streak and history (export your data before you do). Without `keystore.properties`, release builds fall back to the debug key.
+
+## Project layout
+
+Kotlin Multiplatform with an Android target. The shared module has no Android-only code outside `androidMain`, so a desktop or Windows target can be added later.
+
+```
+shared/src/commonMain/kotlin/app/unscroll/
+  domain/      Pure logic with unit tests: usage calculation, block decisions, schedules, game rules, Shorts matching
+  data/        Room database (entities, DAOs, repository)
+  service/     Day scoring, sessions, the live blocking snapshot
+  platform/    Interfaces the OS layer implements (permissions, usage, notifications)
+  ui/          Compose Multiplatform screens and navigation
+shared/src/androidMain/   Database factory
+androidApp/src/main/kotlin/app/unscroll/android/
+  GuardService.kt           Accessibility service: foreground app, blocking, Shorts, strict guard, capture button
+  BlockActivity.kt          Block and "why are you opening this?" screens
+  AndroidUsageProvider.kt   Screen time from UsageStatsManager events
+  AndroidPlatformBridge.kt  Permissions, app list and icons, settings intents, file sharing
+  AndroidNotifier.kt        Notifications
+  MaintenanceWorker.kt      Every 15 min: finish sessions, score days, reminders
+```
+
+Stack: Kotlin 2.2, Compose Multiplatform 1.9, Material 3, Room 2.8 (KMP, bundled SQLite), kotlinx-datetime, WorkManager. minSdk 26 (Android 8), targetSdk 36.
+
+## Not yet verified
+
+Everything here builds and passes its unit tests, but these parts need a real phone to confirm:
+- Foreground-app detection and the block screen on your Android version and phone brand.
+- The Shorts and Reels rules against the current versions of YouTube, Instagram, Facebook and Snapchat.
+- The strict-mode guard on your phone's Settings app, which differs by manufacturer.
+- Background reliability (session completion, daily scoring, reminders) under aggressive battery savers.
+- Screen layouts, which were reviewed in code but not rendered: the screenshot test could not run in the build environment because Maven Central was rate-limiting downloads.
+
+If something misbehaves, the most likely fixes are: allow restricted settings (Android 13+), turn off battery optimisation, or update a Shorts rule with the capture tool.
+
+## Credits
+
+Icons: Material Icons, round style (Apache License 2.0). Inspired by the general idea of gamified screen-time apps; all code, names and design here are original.

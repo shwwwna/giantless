@@ -1,0 +1,133 @@
+package app.unscroll.android
+
+import android.content.Intent
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.lifecycleScope
+import app.unscroll.core.today
+import app.unscroll.data.AppRuleEntity
+import app.unscroll.data.ProfileEntity
+import app.unscroll.domain.block.BlockReason
+import app.unscroll.domain.game.GameRules
+import app.unscroll.ui.block.BlockActions
+import app.unscroll.ui.block.BlockScreen
+import app.unscroll.ui.block.BlockUi
+import app.unscroll.ui.components.LocalIs24h
+import app.unscroll.ui.components.LocalPlatform
+import app.unscroll.ui.components.launch
+import app.unscroll.ui.theme.UnscrollTheme
+import kotlinx.coroutines.launch
+
+/** Full-screen block or "why are you opening this?" screen, shown by [GuardService]. */
+class BlockActivity : ComponentActivity() {
+    private val app get() = UnscrollApplication.from(this)
+    private var request by mutableStateOf<BlockRequest?>(null)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        request = BlockRequest.from(intent) ?: run {
+            finish()
+            return
+        }
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() = close()
+            },
+        )
+        setContent { Content() }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        BlockRequest.from(intent)?.let { request = it }
+    }
+
+    @Composable
+    private fun Content() {
+        val req = request ?: return
+        val graph = app.graph
+        val profile: ProfileEntity? by graph.repo.profile.collectAsState(initial = null)
+        val rules: List<AppRuleEntity> by graph.repo.appRules.collectAsState(initial = emptyList())
+        UnscrollTheme {
+            CompositionLocalProvider(LocalPlatform provides app.bridge, LocalIs24h provides app.bridge.is24Hour) {
+                val p = profile
+                if (p != null) {
+                    val label = app.bridge.appLabel(req.packageName)
+                    val today = graph.clock.today().toString()
+                    val resistUsed = if (p.resistDate == today) p.resistCoins else 0
+                    val resistCoins = if (req.reason != BlockReason.STRICT_GUARD && resistUsed + GameRules.RESIST_COINS <= GameRules.MAX_RESIST_COINS_PER_DAY) GameRules.RESIST_COINS else 0
+                    val rule = rules.firstOrNull { it.packageName == req.packageName }
+                    val ui = if (req.intention) {
+                        BlockUi.Intention(req.packageName, label, req.opensLeft, req.opensPerDay, req.minutesPerOpen, resistCoins)
+                    } else {
+                        BlockUi.Blocked(
+                            packageName = req.packageName,
+                            appLabel = label,
+                            reason = req.reason ?: BlockReason.FOCUS_SESSION,
+                            until = req.until,
+                            strict = req.strict,
+                            scheduleName = req.scheduleName,
+                            breakOptions = if (req.breakAllowed && !req.strict) GameRules.BREAK_OPTIONS else emptyList(),
+                            coins = p.coins,
+                            resistCoins = resistCoins,
+                            dailyLimitMinutes = rule?.dailyLimitMinutes,
+                            opensPerDay = rule?.opensPerDay,
+                        )
+                    }
+                    BlockScreen(
+                        ui = ui,
+                        zone = graph.clock.zone(),
+                        clockNow = graph.clock::nowMillis,
+                        actions = BlockActions(
+                            close = ::close,
+                            takeBreak = { option ->
+                                lifecycleScope.launch {
+                                    if (graph.repo.buyBreak(req.packageName, label, option.minutes, option.cost)) {
+                                        reopen(req.packageName)
+                                    } else {
+                                        Toast.makeText(this@BlockActivity, "Not enough coins", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            },
+                            open = { intention ->
+                                lifecycleScope.launch {
+                                    graph.repo.recordOpen(req.packageName, req.minutesPerOpen, intention)
+                                    reopen(req.packageName)
+                                }
+                            },
+                            openApp = { reopen(req.packageName) },
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    /** Leaves the blocked app: counts as resisting it, then goes to the home screen. */
+    private fun close() {
+        val req = request
+        val graph = app.graph
+        if (req != null && req.reason != BlockReason.STRICT_GUARD) {
+            graph.launch { graph.repo.rewardResist(GameRules.RESIST_COINS, GameRules.MAX_RESIST_COINS_PER_DAY) }
+        }
+        startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        finish()
+    }
+
+    private fun reopen(packageName: String) {
+        app.bridge.launchApp(packageName)
+        finish()
+    }
+}
