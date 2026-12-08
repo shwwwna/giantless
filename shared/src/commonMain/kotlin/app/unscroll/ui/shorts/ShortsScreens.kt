@@ -51,6 +51,7 @@ import app.unscroll.platform.CaptureResult
 import app.unscroll.ui.components.AppIcon
 import app.unscroll.ui.components.Banner
 import app.unscroll.ui.components.ConfirmDialog
+import app.unscroll.ui.components.EmptyState
 import app.unscroll.ui.components.Pill
 import app.unscroll.ui.components.ScreenScaffold
 import app.unscroll.ui.components.SectionHeader
@@ -184,6 +185,9 @@ fun ShortsScreen(state: ShortsState, actions: ShortsActions) {
                         TextButton(onClick = actions.addRule) { Icon(Icons.Default.Add, null, Modifier.size(18.dp)); Text("Add") }
                     }
                 }
+            }
+            if (state.rules.isEmpty()) {
+                item { UCard { EmptyState(AppIcons.Video, "No detection rules", "Tap Reset to bring back the built-in rules, or add your own.") } }
             }
             items(state.rules, key = { it.id }) { r ->
                 val target = runCatching { ShortsTarget.valueOf(r.target) }.getOrNull()

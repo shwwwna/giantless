@@ -2,6 +2,7 @@ package app.unscroll.ui.today
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -47,6 +48,7 @@ import app.unscroll.ui.components.ProgressRing
 import app.unscroll.ui.components.ScreenScaffold
 import app.unscroll.ui.components.SectionHeader
 import app.unscroll.ui.components.StatPill
+import app.unscroll.ui.components.StatTile
 import app.unscroll.ui.components.ThinProgress
 import app.unscroll.ui.components.UCard
 import app.unscroll.ui.theme.AppIcons
@@ -76,6 +78,10 @@ data class TodayState(
     val jarOwedText: String? = null,
     val distractingCount: Int = 0,
     val loading: Boolean = false,
+    /** Reading today's usage failed and there is nothing earlier to show. */
+    val usageError: Boolean = false,
+    /** What ending a regular session early adds to the honor jar, if anything. */
+    val earlyExitFeeText: String? = null,
     /** Onboarding day: today isn't scored. */
     val warmUp: Boolean = false,
 )
@@ -118,7 +124,11 @@ fun TodayScreen(state: TodayState, actions: TodayActions) {
             if (state.topApps.isEmpty()) {
                 item {
                     Text(
-                        if (state.loading) "Loading…" else "Nothing yet today.",
+                        when {
+                            state.usageError -> "Couldn't read your screen time. Unscroll tries again every minute."
+                            state.loading -> "Loading…"
+                            else -> "Nothing yet today."
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -172,21 +182,13 @@ private fun UsageHero(state: TodayState, onClick: () -> Unit) {
 @Composable
 private fun GameRow(state: TodayState) {
     val game = LocalGameColors.current
-    Row(horizontalArrangement = Arrangement.spacedBy(Gaps.s)) {
+    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Gaps.s)) {
         StatPill(AppIcons.Flame, game.flame, "${state.streak}", "day streak", Modifier.weight(1f))
-        Column(
-            Modifier.weight(1f),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            UCard(contentPadding = PaddingValues(vertical = Gaps.m, horizontal = Gaps.s)) {
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Spacer(Modifier.height(4.dp))
-                    Hearts(state.lives, GameRules.MAX_LIVES, 20.dp)
-                    Spacer(Modifier.height(Gaps.s))
-                    Text("${state.lives}/${GameRules.MAX_LIVES}", style = MaterialTheme.typography.titleLarge)
-                    Text("lives", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
+        StatTile(Modifier.weight(1f)) {
+            Hearts(state.lives, GameRules.MAX_LIVES, 20.dp)
+            Spacer(Modifier.height(Gaps.xs + 3.dp))
+            Text("${state.lives}/${GameRules.MAX_LIVES}", style = MaterialTheme.typography.titleLarge, maxLines = 1)
+            Text("lives", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
         StatPill(AppIcons.Coin, game.coin, "${state.coins}", "coins", Modifier.weight(1f))
     }
@@ -244,7 +246,8 @@ fun FocusSessionCard(state: TodayState, actions: TodayActions) {
         if (confirm) {
             ConfirmDialog(
                 title = "End this session?",
-                text = "You won't get XP or coins for it.",
+                text = state.earlyExitFeeText?.let { "You won't get XP or coins for it, and $it goes into your honor jar." }
+                    ?: "You won't get XP or coins for it.",
                 confirmLabel = "End session",
                 onConfirm = actions.endSession,
                 onDismiss = { confirm = false },

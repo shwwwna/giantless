@@ -2,10 +2,12 @@ package app.unscroll.ui.stats
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,8 +20,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,16 +34,23 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.unscroll.core.formatDuration
 import app.unscroll.domain.game.DayStatus
 import app.unscroll.ui.components.AppIcon
+import app.unscroll.ui.components.EmptyState
 import app.unscroll.ui.components.ScreenScaffold
 import app.unscroll.ui.components.SectionHeader
 import app.unscroll.ui.components.StatPill
 import app.unscroll.ui.components.UCard
+import app.unscroll.ui.components.readableOn
 import app.unscroll.ui.theme.AppIcons
 import app.unscroll.ui.theme.Gaps
 import app.unscroll.ui.theme.LocalGameColors
@@ -48,9 +60,20 @@ data class DayBar(val key: String, val label: String, val ms: Long, val goalMs: 
 
 data class DayDetail(val title: String, val totalMs: Long, val pickups: Int?, val statusText: String, val apps: List<AppUsageRow>)
 
-data class CalendarCell(val key: String, val dayOfMonth: Int, val status: DayStatus?, val isToday: Boolean, val lifeUsed: Boolean)
+data class CalendarCell(
+    val key: String,
+    val dayOfMonth: Int,
+    val status: DayStatus?,
+    val isToday: Boolean,
+    val lifeUsed: Boolean,
+    /** Spoken by screen readers, e.g. "Dec 3". Falls back to [key]. */
+    val dateText: String = "",
+)
 
 data class StatsState(
+    val loading: Boolean = false,
+    /** Reading usage failed and there is nothing to show. */
+    val error: Boolean = false,
     val bars: List<DayBar> = emptyList(),
     val selected: Int = 6,
     val detail: DayDetail? = null,
@@ -66,6 +89,7 @@ data class StatsState(
 @Composable
 fun StatsScreen(state: StatsState, onSelect: (Int) -> Unit) {
     val game = LocalGameColors.current
+    val hasData = state.bars.any { it.ms > 0 }
     ScreenScaffold(title = "Stats") { padding ->
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
@@ -73,16 +97,42 @@ fun StatsScreen(state: StatsState, onSelect: (Int) -> Unit) {
             verticalArrangement = Arrangement.spacedBy(Gaps.m),
         ) {
             item {
-                UCard {
-                    Text("Last 7 days", style = MaterialTheme.typography.titleMedium)
-                    WeekSummary(state)
-                    Spacer(Modifier.height(Gaps.m))
-                    BarChart(state.bars, state.selected, onSelect)
+                // Narrow side padding so seven bars stay at least 44dp wide on a 360dp phone.
+                UCard(contentPadding = PaddingValues(horizontal = Gaps.s, vertical = Gaps.l)) {
+                    Column(Modifier.padding(horizontal = Gaps.s)) {
+                        Text("Last 7 days", style = MaterialTheme.typography.titleMedium)
+                        when {
+                            state.loading -> Row(Modifier.padding(top = Gaps.m), verticalAlignment = Alignment.CenterVertically) {
+                                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                                Spacer(Modifier.width(Gaps.s))
+                                Text("Loading your week…", style = MaterialTheme.typography.bodyMedium)
+                            }
+                            state.error -> Text(
+                                "Couldn't read your screen time. Unscroll tries again every minute.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = Gaps.s),
+                            )
+                            hasData -> WeekSummary(state)
+                        }
+                    }
+                    if (!state.loading && !state.error) {
+                        if (hasData) {
+                            Spacer(Modifier.height(Gaps.m))
+                            BarChart(state.bars, state.selected, onSelect)
+                        } else {
+                            EmptyState(
+                                AppIcons.BarChart,
+                                "No screen time yet",
+                                "This fills in as you use your phone. Each day is scored after midnight.",
+                            )
+                        }
+                    }
                 }
             }
-            state.detail?.let { d -> item { DayDetailCard(d) } }
+            if (hasData) state.detail?.let { d -> item { DayDetailCard(d) } }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(Gaps.s)) {
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Gaps.s)) {
                     StatPill(AppIcons.Flame, game.flame, "${state.streak}", "streak", Modifier.weight(1f))
                     StatPill(AppIcons.Medal, game.coin, "${state.bestStreak}", "best streak", Modifier.weight(1f))
                     StatPill(AppIcons.Timer, MaterialTheme.colorScheme.primary, formatDuration(state.focusMinutesThisWeek * 60_000L), "${state.sessionsThisWeek} sessions", Modifier.weight(1f))
@@ -113,6 +163,16 @@ private fun WeekSummary(state: StatsState) {
     }
 }
 
+private fun DayBar.spoken(): String {
+    val word = when {
+        isToday -> "in progress"
+        status == DayStatus.MET -> "goal met"
+        status == DayStatus.MISSED -> "over goal"
+        else -> "not scored"
+    }
+    return "$label, ${formatDuration(ms)}, $word"
+}
+
 @Composable
 private fun BarChart(bars: List<DayBar>, selected: Int, onSelect: (Int) -> Unit) {
     if (bars.isEmpty()) return
@@ -125,7 +185,8 @@ private fun BarChart(bars: List<DayBar>, selected: Int, onSelect: (Int) -> Unit)
             val y = size.height * (1f - goal.toFloat() / max)
             drawLine(lineColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 2f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f)))
         }
-        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(Gaps.s)) {
+        // No gaps between columns: each column is the tap target, the visible bar is 60% of it.
+        Row(Modifier.fillMaxSize()) {
             bars.forEachIndexed { i, b ->
                 val color = when {
                     b.isToday -> MaterialTheme.colorScheme.primary
@@ -134,7 +195,9 @@ private fun BarChart(bars: List<DayBar>, selected: Int, onSelect: (Int) -> Unit)
                     else -> MaterialTheme.colorScheme.outlineVariant
                 }
                 Column(
-                    Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(8.dp)).clickable { onSelect(i) }
+                    Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(8.dp))
+                        .selectable(selected = i == selected, role = Role.Tab, onClick = { onSelect(i) })
+                        .semantics { contentDescription = b.spoken() }
                         .background(if (i == selected) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Bottom,
@@ -143,12 +206,22 @@ private fun BarChart(bars: List<DayBar>, selected: Int, onSelect: (Int) -> Unit)
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
                         Box(Modifier.fillMaxWidth(0.6f).fillMaxHeight(frac).clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp)).background(color))
                     }
-                    Text(b.label, style = MaterialTheme.typography.labelSmall, modifier = Modifier.height(22.dp).padding(top = 4.dp))
+                    Text(
+                        b.label,
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                        modifier = Modifier.height(22.dp).padding(top = 4.dp).clearAndSetSemantics { },
+                    )
                 }
             }
         }
     }
-    Text("Dashed line: your daily goal", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(
+        "Dashed line: your daily goal",
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = Gaps.s),
+    )
 }
 
 @Composable
@@ -176,10 +249,19 @@ private fun DayDetailCard(d: DayDetail) {
     }
 }
 
+/** How a calendar day is drawn. Each kind differs in shape as well as colour. */
+private enum class DayMark { MET, MISSED, SAVED, NONE }
+
+private fun CalendarCell.mark(): DayMark = when (status) {
+    DayStatus.MET -> DayMark.MET
+    DayStatus.MISSED -> if (lifeUsed) DayMark.SAVED else DayMark.MISSED
+    DayStatus.NO_DATA, null -> DayMark.NONE
+}
+
 @Composable
 private fun CalendarGrid(cells: List<CalendarCell>) {
     val game = LocalGameColors.current
-    Row(Modifier.fillMaxWidth()) {
+    Row(Modifier.fillMaxWidth().clearAndSetSemantics { }) {
         listOf("M", "T", "W", "T", "F", "S", "S").forEach {
             Text(it, style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -188,33 +270,86 @@ private fun CalendarGrid(cells: List<CalendarCell>) {
     cells.chunked(7).forEach { week ->
         Row(Modifier.fillMaxWidth()) {
             week.forEach { c ->
-                val bg = when (c.status) {
-                    DayStatus.MET -> game.good.copy(alpha = 0.85f)
-                    DayStatus.MISSED -> if (c.lifeUsed) game.heart.copy(alpha = 0.55f) else game.bad.copy(alpha = 0.75f)
-                    DayStatus.NO_DATA, null -> MaterialTheme.colorScheme.surfaceContainerHigh
-                }
-                Box(Modifier.weight(1f).aspectRatio(1f).padding(3.dp).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) {
-                    Text(
-                        "${c.dayOfMonth}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (c.status == DayStatus.MET || c.status == DayStatus.MISSED) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                val mark = c.mark()
+                val spoken = buildString {
+                    append(c.dateText.ifEmpty { c.key })
+                    append(
+                        when (mark) {
+                            DayMark.MET -> ", goal met"
+                            DayMark.MISSED -> ", over goal"
+                            DayMark.SAVED -> ", over goal, saved by a life"
+                            DayMark.NONE -> ""
+                        },
                     )
+                    if (c.isToday) append(", today")
+                }
+                val fill = when (mark) {
+                    DayMark.MET -> game.good
+                    DayMark.NONE -> MaterialTheme.colorScheme.surfaceContainerHigh
+                    DayMark.MISSED, DayMark.SAVED -> Color.Transparent
+                }
+                val ring = when {
+                    mark == DayMark.MISSED -> game.bad
+                    mark == DayMark.SAVED -> game.heart
+                    c.isToday -> MaterialTheme.colorScheme.primary
+                    else -> null
+                }
+                val textColor = when (mark) {
+                    DayMark.MET -> readableOn(game.good)
+                    DayMark.NONE -> MaterialTheme.colorScheme.onSurfaceVariant
+                    else -> MaterialTheme.colorScheme.onSurface
+                }
+                Box(
+                    Modifier.weight(1f).aspectRatio(1f).padding(3.dp).clip(CircleShape).background(fill)
+                        .let { if (ring != null) it.border(2.dp, ring, CircleShape) else it }
+                        .clearAndSetSemantics { contentDescription = spoken },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            "${c.dayOfMonth}",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (c.isToday) FontWeight.Bold else null,
+                            color = textColor,
+                        )
+                        if (mark == DayMark.SAVED) Icon(AppIcons.Heart, contentDescription = null, tint = game.heart, modifier = Modifier.size(8.dp))
+                    }
                 }
             }
         }
     }
+    if (cells.none { it.mark() != DayMark.NONE }) {
+        Spacer(Modifier.height(Gaps.s))
+        Text(
+            "Days show up here once they're scored, the morning after.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
     Spacer(Modifier.height(Gaps.s))
-    Row(horizontalArrangement = Arrangement.spacedBy(Gaps.m), verticalAlignment = Alignment.CenterVertically) {
-        Legend(game.good, "Goal met"); Legend(game.heart.copy(alpha = 0.55f), "Saved by a life"); Legend(game.bad.copy(alpha = 0.75f), "Missed")
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(Gaps.m),
+        verticalArrangement = Arrangement.spacedBy(Gaps.xs),
+        modifier = Modifier.clearAndSetSemantics { },
+    ) {
+        Legend(DayMark.MET, "Goal met")
+        Legend(DayMark.SAVED, "Saved by a life")
+        Legend(DayMark.MISSED, "Missed")
     }
 }
 
 @Composable
-private fun Legend(color: Color, label: String) {
+private fun Legend(mark: DayMark, label: String) {
+    val game = LocalGameColors.current
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(10.dp).clip(CircleShape).background(color))
+        val swatch = Modifier.size(12.dp).clip(CircleShape)
+        when (mark) {
+            DayMark.MET -> Box(swatch.background(game.good))
+            DayMark.MISSED -> Box(swatch.border(2.dp, game.bad, CircleShape))
+            DayMark.SAVED -> Icon(AppIcons.Heart, contentDescription = null, tint = game.heart, modifier = Modifier.size(12.dp))
+            DayMark.NONE -> Unit
+        }
         Spacer(Modifier.width(4.dp))
         Text(label, style = MaterialTheme.typography.labelSmall)
     }
 }
-

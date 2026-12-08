@@ -2,6 +2,7 @@ package app.unscroll.ui.rewards
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -114,7 +115,7 @@ fun RewardsScreen(state: RewardsState, actions: RewardsActions) {
                     }
                     Spacer(Modifier.height(Gaps.m))
                     Text(
-                        "Earn coins by meeting your daily goal, finishing focus sessions and choosing \"Not now\". " +
+                        "Earn coins by meeting your daily goal, finishing focus sessions and closing a blocked app instead of opening it. " +
                             "Spend them here, or on the block screen for a ${GameRules.BREAK_OPTIONS.first().minutes}-minute break (${GameRules.BREAK_OPTIONS.first().cost} coins).",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -171,10 +172,11 @@ fun RewardsScreen(state: RewardsState, actions: RewardsActions) {
             item {
                 SectionHeader("Weekly tiers")
                 UCard {
-                    Row(horizontalArrangement = Arrangement.spacedBy(Gaps.xs)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Gaps.xs), verticalArrangement = Arrangement.spacedBy(Gaps.xs)) {
                         Tier.entries.forEach { t ->
                             val on = t == state.tier
-                            Pill(t.title, if (on) game.coin else MaterialTheme.colorScheme.outline)
+                            // "(you)" marks the current tier without relying on colour.
+                            Pill(if (on) "${t.title} (you)" else t.title, if (on) game.coin else MaterialTheme.colorScheme.outline)
                         }
                     }
                     Spacer(Modifier.height(Gaps.s))
@@ -268,7 +270,7 @@ private fun RewardDialog(initial: RewardEntity, onDismiss: () -> Unit, onSave: (
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(Gaps.xs)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Gaps.xs)) {
                     listOf("☕", "🎮", "🍕", "🎬", "📚", "🛍️").forEach { e -> TextButton(onClick = { emoji = e }) { Text(e, fontSize = 20.sp) } }
                 }
                 if (onArchive != null) TextButton(onClick = onArchive) { Text("Remove from shop", color = MaterialTheme.colorScheme.error) }

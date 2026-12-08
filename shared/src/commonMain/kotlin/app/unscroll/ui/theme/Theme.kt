@@ -89,7 +89,8 @@ data class GameColors(
 
 private val LightGame = GameColors(
     flame = Color(0xFFF26B1D), heart = Color(0xFFE5395B), coin = Color(0xFFD99A00), xp = Color(0xFF6A5AE0),
-    good = Color(0xFF16A34A), warn = Color(0xFFE08600), bad = Color(0xFFDC2626),
+    // Green-700: green-600 (#16A34A) was 3.1:1 as text on the light background.
+    good = Color(0xFF15803D), warn = Color(0xFFE08600), bad = Color(0xFFDC2626),
 )
 private val DarkGame = GameColors(
     flame = Color(0xFFFF8A4C), heart = Color(0xFFFF6B86), coin = Color(0xFFFFC94A), xp = Color(0xFFA99BFF),

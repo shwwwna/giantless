@@ -65,6 +65,7 @@ data class SettingsState(
     val strictUntilText: String? = null,
     val sdkInt: Int = 34,
     val versionName: String = "",
+    val exportFailed: Boolean = false,
 )
 
 data class SettingsActions(
@@ -81,6 +82,7 @@ data class SettingsActions(
     val editExcluded: () -> Unit = {},
     val openShorts: () -> Unit = {},
     val export: () -> Unit = {},
+    val dismissExportError: () -> Unit = {},
     val resetProgress: () -> Unit = {},
     val showLocked: () -> Unit = {},
 )
@@ -251,6 +253,15 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) {
             "Reset",
             onConfirm = { confirmReset = false; actions.resetProgress() },
             onDismiss = { confirmReset = false },
+        )
+    }
+    if (state.exportFailed) {
+        AlertDialog(
+            onDismissRequest = actions.dismissExportError,
+            confirmButton = { TextButton(onClick = actions.dismissExportError) { Text("OK") } },
+            icon = { Icon(Icons.Default.Warning, contentDescription = null) },
+            title = { Text("Couldn't export your data") },
+            text = { Text("Nothing was shared. Try again in a moment.") },
         )
     }
     if (showRules) {

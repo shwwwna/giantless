@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
@@ -56,7 +58,11 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -139,13 +145,16 @@ fun AppIcon(packageName: String, label: String, size: Dp = 40.dp) {
     if (bitmap != null) {
         Image(bitmap = bitmap, contentDescription = null, modifier = Modifier.size(size).clip(RoundedCornerShape(size / 4)))
     } else {
-        val palette = listOf(Color(0xFF0E7A6D), Color(0xFF6A5AE0), Color(0xFFE5395B), Color(0xFFD97706), Color(0xFF2563EB), Color(0xFF7C3AED))
-        val c = palette[(packageName.hashCode() and 0x7fffffff) % palette.size]
         Box(
-            Modifier.size(size).clip(RoundedCornerShape(size / 4)).background(c.copy(alpha = 0.18f)),
+            Modifier.size(size).clip(RoundedCornerShape(size / 4)).background(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center,
         ) {
-            Text(label.take(1).uppercase(), color = c, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+            Text(
+                label.take(1).uppercase(),
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleMedium,
+            )
         }
     }
 }
@@ -176,15 +185,24 @@ fun ProgressRing(
     }
 }
 
+/** A small tile for a row of stats. Give the row `Modifier.height(IntrinsicSize.Min)` so tiles match in height. */
 @Composable
-fun StatPill(icon: ImageVector, tint: Color, value: String, label: String, modifier: Modifier = Modifier) {
+fun StatTile(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier
+            .fillMaxHeight()
             .clip(MaterialTheme.shapes.medium)
             .background(MaterialTheme.colorScheme.surfaceContainerLowest)
             .padding(horizontal = Gaps.m, vertical = Gaps.m),
         horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+        verticalArrangement = Arrangement.Center,
+        content = content,
+    )
+}
+
+@Composable
+fun StatPill(icon: ImageVector, tint: Color, value: String, label: String, modifier: Modifier = Modifier) {
+    StatTile(modifier) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(26.dp))
         Spacer(Modifier.height(Gaps.xs))
         Text(value, style = MaterialTheme.typography.titleLarge, maxLines = 1)
@@ -295,7 +313,10 @@ fun DayChips(mask: Int, onChange: (Int) -> Unit) {
             FilterChip(
                 selected = on,
                 onClick = { onChange(mask xor Schedules.dayBit(d)) },
-                label = { Text(d.name.take(1)) },
+                label = {
+                    val full = d.name.lowercase().replaceFirstChar { it.uppercase() }
+                    Text(d.name.take(1), modifier = Modifier.semantics { contentDescription = full })
+                },
                 modifier = Modifier.weight(1f),
             )
         }
@@ -329,12 +350,27 @@ fun Banner(text: String, actionLabel: String?, onAction: () -> Unit, tone: Color
     }
 }
 
+/** Black or white, whichever reads better on [background] (at least 4.5:1 for any opaque colour). */
+fun readableOn(background: Color): Color {
+    val l = background.luminance()
+    return if ((l + 0.05f) / 0.05f >= 1.05f / (l + 0.05f)) Color.Black else Color.White
+}
+
+/** Centred spinner under a normal top bar, for screens whose data hasn't loaded yet. */
+@Composable
+fun LoadingScreen(title: String, onBack: (() -> Unit)? = null) {
+    ScreenScaffold(title = title, onBack = onBack) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+    }
+}
+
 @Composable
 fun Pill(text: String, color: Color, modifier: Modifier = Modifier) {
     Text(
         text,
         style = MaterialTheme.typography.labelMedium,
-        color = color,
+        // The raw tone is too light on its own tint (2.2:1 for coin); 60% toward onSurface clears 4.5:1 in both themes.
+        color = lerp(color, MaterialTheme.colorScheme.onSurface, 0.6f),
         modifier = modifier.clip(CircleShape).background(color.copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 4.dp),
     )
 }

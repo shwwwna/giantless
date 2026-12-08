@@ -38,7 +38,9 @@ import app.unscroll.core.prev
 import app.unscroll.core.today
 import app.unscroll.platform.InstalledApp
 import app.unscroll.ui.components.AppIcon
+import app.unscroll.ui.components.EmptyState
 import app.unscroll.ui.components.ScreenScaffold
+import app.unscroll.ui.theme.AppIcons
 import app.unscroll.ui.theme.Gaps
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -143,6 +145,10 @@ private fun AppList(
             return
         }
         val filtered = if (query.isBlank()) apps else apps.filter { it.label.contains(query, true) || it.packageName.contains(query, true) }
+        if (filtered.isEmpty() && query.isNotBlank()) {
+            EmptyState(AppIcons.Apps, "No apps match \"${query.trim()}\"", "Try part of the app's name.")
+            return
+        }
         LazyColumn(contentPadding = PaddingValues(bottom = Gaps.xl)) {
             items(filtered, key = { it.packageName }) { app ->
                 Row(

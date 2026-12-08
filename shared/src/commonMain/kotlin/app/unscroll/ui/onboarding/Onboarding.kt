@@ -496,7 +496,7 @@ private fun ReliabilityStep(
     onBattery: () -> Unit,
     onAdmin: () -> Unit,
 ) {
-    StepHeader(AppIcons.Bolt, "Keep it reliable", "Optional, but these make blocking and reminders work the way you expect.")
+    StepHeader(AppIcons.Phone, "Keep it reliable", "Optional, but these make blocking and reminders work the way you expect.")
     UCard {
         OptionRow("Notifications", "Session timer, goal heads-up and daily results", notifications, onNotifications)
         HorizontalDivider(Modifier.padding(vertical = Gaps.xs))

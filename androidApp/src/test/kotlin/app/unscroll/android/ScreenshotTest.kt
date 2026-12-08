@@ -2,11 +2,18 @@ package app.unscroll.android
 
 import android.app.Application
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.View
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.assertContentDescriptionContains
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
+import app.unscroll.ui.components.DayChips
 import app.unscroll.data.JarEntryEntity
 import app.unscroll.data.JarReason
 import app.unscroll.data.RedemptionEntity
@@ -63,11 +70,13 @@ import java.io.File
  * Renders each screen with sample data to PNG files (build/screenshots). This checks that the UI composes and
  * lays out on a phone-sized screen; it is not a substitute for running on a device.
  */
+private const val NARROW = "w360dp-h2000dp-xhdpi"
+
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], application = Application::class, qualifiers = "w400dp-h860dp-xhdpi")
 class ScreenshotTest {
-    @get:Rule val rule = createComposeRule()
+    @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
 
     private val min = 60_000L
     private val now = 1_765_000_000_000L // a fixed instant, so countdowns render the same every run
@@ -100,7 +109,20 @@ class ScreenshotTest {
         rule.mainClock.autoAdvance = false
         rule.setContent { UnscrollTheme(darkTheme = name.endsWith("dark")) { content() } }
         rule.mainClock.advanceTimeBy(1_000)
-        val bitmap = rule.onRoot().captureToImage().asAndroidBitmap()
+        save(name, draw(rule.activity.window.decorView))
+    }
+
+    /**
+     * Draws [view] straight into a bitmap. captureToImage() times out under Robolectric here: it waits for a
+     * redraw callback that never arrives.
+     */
+    private fun draw(view: View): Bitmap {
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        rule.runOnUiThread { view.draw(Canvas(bitmap)) }
+        return bitmap
+    }
+
+    private fun save(name: String, bitmap: Bitmap) {
         val dir = File(System.getProperty("screenshotDir") ?: "build/screenshots").apply { mkdirs() }
         File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
@@ -125,7 +147,9 @@ class ScreenshotTest {
         )
     }
 
-    @Test fun stats() = shot("04-stats") {
+    @Test fun stats() = shot("04-stats") { StatsScreen(statsState(), onSelect = {}) }
+
+    private fun statsState(): StatsState {
         val labels = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Today")
         val ms = listOf(95, 140, 88, 110, 76, 132, 107)
         val bars = labels.indices.map { i ->
@@ -142,24 +166,72 @@ class ScreenshotTest {
         val calendar = (0 until 35).map { i ->
             CalendarCell("c$i", (i + 3) % 31 + 1, if (i < 33) statuses[i % statuses.size] else null, isToday = i == 33, lifeUsed = i % 10 == 2)
         }
+        return StatsState(
+            bars = bars,
+            selected = 5,
+            detail = DayDetail("Yesterday", 132 * min, 41, "Over goal, a life saved the streak", apps),
+            weekAvgMs = 106 * min,
+            prevWeekAvgMs = 131 * min,
+            streak = 6,
+            bestStreak = 11,
+            sessionsThisWeek = 4,
+            focusMinutesThisWeek = 190,
+            calendar = calendar,
+        )
+    }
+
+    // Narrow phone (360dp wide): the width the antislop audit's overflow and tap-target estimates were made for.
+    // Tall, so the whole page is drawn rather than the first screenful.
+
+    @Test @Config(qualifiers = NARROW)
+    fun today360() = shot("11-today-360") { TodayScreen(today, TodayActions()) }
+
+    @Test @Config(qualifiers = NARROW)
+    fun stats360() = shot("12-stats-360") { StatsScreen(statsState(), onSelect = {}) }
+
+    @Test @Config(qualifiers = NARROW)
+    fun stats360Dark() = shot("13-stats-360-dark") { StatsScreen(statsState(), onSelect = {}) }
+
+    @Test @Config(qualifiers = NARROW)
+    fun statsEmpty360() = shot("14-stats-empty-360") {
+        val labels = listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Today")
         StatsScreen(
             StatsState(
-                bars = bars,
-                selected = 5,
-                detail = DayDetail("Yesterday", 132 * min, 41, "Over goal, a life saved the streak", apps),
-                weekAvgMs = 106 * min,
-                prevWeekAvgMs = 131 * min,
-                streak = 6,
-                bestStreak = 11,
-                sessionsThisWeek = 4,
-                focusMinutesThisWeek = 190,
-                calendar = calendar,
+                bars = labels.mapIndexed { i, l -> DayBar("d$i", l, 0, 120 * min, null, isToday = i == 6) },
+                calendar = (0 until 35).map { i -> CalendarCell("c$i", i % 28 + 1, null, isToday = i == 33, lifeUsed = false) },
             ),
             onSelect = {},
         )
     }
 
-    @Test fun rewards() = shot("05-rewards") {
+    @Test @Config(qualifiers = NARROW)
+    fun rewards360() = shot("15-rewards-360") { RewardsScreen(rewardsState(), RewardsActions()) }
+
+    /** Screen-reader labels for the stats chart, the calendar and the day chips. Tall window so the calendar is composed. */
+    @Test @Config(qualifiers = NARROW)
+    fun accessibilityLabels() {
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            UnscrollTheme {
+                Column {
+                    DayChips(0) {}
+                    StatsScreen(statsState(), onSelect = {})
+                }
+            }
+        }
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.onNodeWithContentDescription("Tue, ", substring = true).assertHasClickAction()
+        rule.onNodeWithContentDescription("Tue, ", substring = true).assertContentDescriptionContains("over goal", substring = true)
+        rule.onAllNodesWithContentDescription("saved by a life", substring = true).onFirst().assertExists()
+        rule.onNodeWithContentDescription("Wednesday").assertExists()
+    }
+
+    // No test for the reward dialog: once a Compose dialog opens, Robolectric never reaches idle here
+    // (AppNotIdleException), with either the old Row or the new FlowRow. Check that dialog on a device.
+
+    @Test fun rewards() = shot("05-rewards") { RewardsScreen(rewardsState(), RewardsActions()) }
+
+    private fun rewardsState(): RewardsState {
         val rewards = listOf(
             RewardEntity(1, "Fancy coffee", "☕", 60),
             RewardEntity(2, "An hour of gaming", "🎮", 100),
@@ -170,17 +242,14 @@ class ScreenshotTest {
             JarEntryEntity(1, now - 86_400_000L, "2026-12-05", 500, JarReason.MISSED_GOAL),
             JarEntryEntity(2, now - 3 * 86_400_000L, "2026-12-03", 500, JarReason.MISSED_GOAL, paid = true, paidAt = now - 2 * 86_400_000L),
         )
-        RewardsScreen(
-            RewardsState(
-                coins = 85,
-                xp = 1_240,
-                tier = Tier.SILVER,
-                rewards = rewards,
-                redemptions = listOf(RedemptionEntity(1, 1, "Fancy coffee", "☕", 60, now - 2 * 86_400_000L)),
-                jar = JarUi(true, "$5", 500, "Sam", "$5", jar) { "$" + it / 100 },
-                dateText = { "Dec 4" },
-            ),
-            RewardsActions(),
+        return RewardsState(
+            coins = 85,
+            xp = 1_240,
+            tier = Tier.SILVER,
+            rewards = rewards,
+            redemptions = listOf(RedemptionEntity(1, 1, "Fancy coffee", "☕", 60, now - 2 * 86_400_000L)),
+            jar = JarUi(true, "$5", 500, "Sam", "$5", jar) { "$" + it / 100 },
+            dateText = { "Dec 4" },
         )
     }
 

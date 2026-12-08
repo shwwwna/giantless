@@ -44,6 +44,7 @@ import app.unscroll.platform.PlatformBridge
 import app.unscroll.service.TodayUsage
 import app.unscroll.ui.apps.AppMultiPicker
 import app.unscroll.ui.apps.AppSinglePicker
+import app.unscroll.ui.components.LoadingScreen
 import app.unscroll.ui.components.LocalIs24h
 import app.unscroll.ui.components.launch
 import app.unscroll.ui.components.rememberNow
@@ -112,18 +113,25 @@ internal fun ForegroundChores(graph: AppGraph) {
     }
 }
 
+/** The latest usage read, and whether the most recent attempt failed. */
+private class UsageLoad(val usage: TodayUsage?, val failed: Boolean) {
+    /** Failed with nothing earlier to fall back on. */
+    val error: Boolean get() = failed && usage == null
+}
+
 /** Today's usage, refreshed every minute, on resume and whenever [refreshKey] changes. */
 @Composable
-private fun rememberTodayUsage(graph: AppGraph, refreshKey: Any?): TodayUsage? {
+private fun rememberTodayUsage(graph: AppGraph, refreshKey: Any?): UsageLoad {
     val resume = rememberResumeKey()
-    var usage by remember { mutableStateOf<TodayUsage?>(null) }
+    var load by remember { mutableStateOf(UsageLoad(null, false)) }
     LaunchedEffect(resume, refreshKey) {
         while (true) {
-            usage = runCatching { graph.evaluation.todayUsage() }.getOrNull() ?: usage
+            val result = runCatching { graph.evaluation.todayUsage() }
+            load = UsageLoad(result.getOrNull() ?: load.usage, result.isFailure)
             delay(60_000)
         }
     }
-    return usage
+    return load
 }
 
 /** Finishes the running session the moment its time is up, if the app is open. */
@@ -149,7 +157,8 @@ private fun rememberTodayState(graph: AppGraph): TodayState {
     val now by rememberNow(graph.clock::nowMillis, 1_000)
     val today = dateOf(now, graph.clock.zone())
     val shortsBlocked by remember(today) { repo.counterTodayFlow(Counters.SHORTS_BLOCKED) }.collectAsState(0)
-    val usage = rememberTodayUsage(graph, settings.dailyGoalMinutes to rules.filter { it.excludedFromGoal }.map { it.packageName })
+    val usageLoad = rememberTodayUsage(graph, settings.dailyGoalMinutes to rules.filter { it.excludedFromGoal }.map { it.packageName })
+    val usage = usageLoad.usage
     SessionCompleter(graph, session)
     val labels = remember(rules) { rules.associate { it.packageName to it.label } }
     val topApps = remember(usage, labels) {
@@ -174,6 +183,8 @@ private fun rememberTodayState(graph: AppGraph): TodayState {
         jarOwedText = if (owed > 0) formatMoney(owed, settings.currencySymbol) else null,
         distractingCount = rules.count { it.distracting },
         loading = usage == null,
+        usageError = usageLoad.error,
+        earlyExitFeeText = if (settings.stakeEnabled && settings.earlyExitFeeCents > 0) formatMoney(settings.earlyExitFeeCents, settings.currencySymbol) else null,
         warmUp = profile.lastEvaluatedDate == today.toString(),
     )
 }
@@ -260,7 +271,8 @@ internal fun StatsRoute(graph: AppGraph) {
     val days by repo.recentDays.collectAsState(emptyList())
     val sessions by repo.recentSessions.collectAsState(emptyList())
     val rules by repo.appRules.collectAsState(emptyList())
-    val usage = rememberTodayUsage(graph, settings.dailyGoalMinutes)
+    val usageLoad = rememberTodayUsage(graph, settings.dailyGoalMinutes)
+    val usage = usageLoad.usage
     val zone = graph.clock.zone()
     val today = usage?.date ?: graph.clock.today()
     var selected by rememberSaveable { mutableIntStateOf(6) }
@@ -335,10 +347,12 @@ internal fun StatsRoute(graph: AppGraph) {
     val calendar = (0 until 35).map { i ->
         val d = calendarStart.plusDays(i)
         val r = byDate[d.toString()]
-        CalendarCell(d.toString(), d.day, r?.status?.let(::statusOf), d == today, r?.lifeUsed == true)
+        CalendarCell(d.toString(), d.day, r?.status?.let(::statusOf), d == today, r?.lifeUsed == true, formatShortDate(d.startMillis(zone), zone))
     }
     StatsScreen(
         StatsState(
+            loading = usage == null && !usageLoad.failed,
+            error = usageLoad.error,
             bars = bars,
             selected = selected,
             detail = detail,
@@ -459,7 +473,7 @@ internal fun CaptureReviewRoute(graph: AppGraph, nav: NavController) {
 @Composable
 internal fun LimitPickRoute(graph: AppGraph, nav: NavController) {
     val rules: List<AppRuleEntity>? by graph.repo.appRules.collectAsState(initial = null)
-    val current = rules ?: return
+    val current = rules ?: return LoadingScreen("Choose an app") { nav.popBackStack() }
     val exclude = remember { current.filter { it.hasLimits }.map { it.packageName }.toSet() + graph.platform.ownPackageName }
     AppSinglePicker(graph, "Choose an app", exclude, onBack = { nav.popBackStack() }) { app ->
         nav.navigate(LimitDest(app.packageName)) { popUpTo<LimitPickDest> { inclusive = true } }
@@ -469,7 +483,7 @@ internal fun LimitPickRoute(graph: AppGraph, nav: NavController) {
 @Composable
 internal fun DistractingRoute(graph: AppGraph, nav: NavController) {
     val rules: List<AppRuleEntity>? by graph.repo.appRules.collectAsState(initial = null)
-    val current = rules ?: return
+    val current = rules ?: return LoadingScreen("Distracting apps") { nav.popBackStack() }
     val initial = remember { current.filter { it.distracting }.map { it.packageName }.toSet() }
     AppMultiPicker(graph, "Distracting apps", initial, onBack = { nav.popBackStack() }) { selected ->
         // During strict mode apps can be added but not removed.
@@ -482,7 +496,7 @@ internal fun DistractingRoute(graph: AppGraph, nav: NavController) {
 @Composable
 internal fun ExcludedRoute(graph: AppGraph, nav: NavController) {
     val rules: List<AppRuleEntity>? by graph.repo.appRules.collectAsState(initial = null)
-    val current = rules ?: return
+    val current = rules ?: return LoadingScreen("Not counted toward goal") { nav.popBackStack() }
     val initial = remember { current.filter { it.excludedFromGoal }.map { it.packageName }.toSet() }
     AppMultiPicker(graph, "Not counted toward goal", initial, onBack = { nav.popBackStack() }) { selected ->
         graph.launch { graph.repo.setExcluded(selected) }
@@ -503,7 +517,8 @@ internal fun SettingsRoute(graph: AppGraph, nav: NavController, locked: LockedNo
     val is24h = LocalIs24h.current
     val zone = graph.clock.zone()
     val scope = rememberCoroutineScope()
-    val s = settings ?: return
+    var exportFailed by remember { mutableStateOf(false) }
+    val s = settings ?: return LoadingScreen("Settings") { nav.popBackStack() }
     val until = graph.blocker.strictUntil(snapshot, now)
     val actions = remember(nav, is24h) {
         SettingsActions(
@@ -521,10 +536,13 @@ internal fun SettingsRoute(graph: AppGraph, nav: NavController, locked: LockedNo
             openShorts = { nav.navigate(ShortsDest) },
             export = {
                 scope.launch {
-                    val json = graph.repo.exportJson()
-                    platform.shareFile("unscroll-export-${graph.clock.today()}.json", "application/json", json)
+                    runCatching {
+                        val json = graph.repo.exportJson()
+                        platform.shareFile("unscroll-export-${graph.clock.today()}.json", "application/json", json)
+                    }.onFailure { exportFailed = true }
                 }
             },
+            dismissExportError = { exportFailed = false },
             resetProgress = { graph.launch { graph.repo.resetProgress() } },
             showLocked = { graph.unlessStrict(locked, is24h) {} },
         )
@@ -538,6 +556,7 @@ internal fun SettingsRoute(graph: AppGraph, nav: NavController, locked: LockedNo
             strictUntilText = until?.let { formatWhen(it, now, zone, is24h) },
             sdkInt = platform.sdkInt,
             versionName = platform.appVersion,
+            exportFailed = exportFailed,
         ),
         actions,
     )

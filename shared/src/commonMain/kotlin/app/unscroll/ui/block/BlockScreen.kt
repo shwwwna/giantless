@@ -34,7 +34,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
@@ -101,8 +100,8 @@ private val Nudges = listOf(
 
 @Composable
 fun BlockScreen(ui: BlockUi, zone: TimeZone, clockNow: () -> Long, actions: BlockActions) {
-    val bg = Brush.verticalGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.background))
-    Box(Modifier.fillMaxSize().background(bg).safeDrawingPadding().imePadding(), contentAlignment = Alignment.Center) {
+    // Flat on purpose: the earlier teal gradient dropped the strict-mode line to 3:1 in dark mode (see DESIGN.md).
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding().imePadding(), contentAlignment = Alignment.Center) {
         Column(
             Modifier.widthIn(max = 480.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(Gaps.xl),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -158,7 +157,7 @@ private fun BlockedContent(ui: BlockUi.Blocked, zone: TimeZone, clockNow: () -> 
         Text(if (ui.resistCoins > 0) "Close $app  ·  +${ui.resistCoins} coin" else "Close $app")
     }
     when {
-        ui.strict -> Text("Strict mode can't be skipped.", style = MaterialTheme.typography.bodySmall, color = game.bad)
+        ui.strict -> Text("Strict mode can't be skipped.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         ui.breakOptions.isNotEmpty() -> {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(AppIcons.Coin, contentDescription = null, tint = game.coin, modifier = Modifier.size(18.dp))
