@@ -246,6 +246,10 @@ fun EmptyState(icon: ImageVector, title: String, body: String, modifier: Modifie
     }
 }
 
+/** Steps for Android 13+ "restricted settings", shown in onboarding and Settings. */
+const val ALLOW_RESTRICTED_SETTINGS_STEPS =
+    "Open App info, tap ⋮ in the top corner, choose \"Allow restricted settings\", then try again."
+
 @Composable
 fun ConfirmDialog(
     title: String,

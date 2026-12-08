@@ -199,7 +199,7 @@ class Repository(private val db: UnscrollDatabase, private val clock: AppClock) 
         return true
     }
 
-    /** +coins for choosing "Not now" on an intention prompt, capped per day. Returns coins given. */
+    /** +coins for closing a blocked app instead of opening it, capped per day. Returns coins given. */
     suspend fun rewardResist(perResist: Int, maxPerDay: Int): Int = tx {
         val today = todayKey()
         val p = profile()

@@ -43,6 +43,7 @@ import app.unscroll.core.formatTimeOfDay
 import app.unscroll.data.SettingsEntity
 import app.unscroll.domain.game.scoringText
 import app.unscroll.platform.PermissionState
+import app.unscroll.ui.components.ALLOW_RESTRICTED_SETTINGS_STEPS
 import app.unscroll.ui.components.Banner
 import app.unscroll.ui.components.ConfirmDialog
 import app.unscroll.ui.components.LocalIs24h
@@ -108,7 +109,7 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) {
                 PermissionRow("Accessibility service", "Blocks apps, Shorts and Reels", state.permissions.accessibility, actions.openAccessibility)
                 if (!state.permissions.accessibility && state.sdkInt >= 33) {
                     Text(
-                        "If Android says the setting is restricted: open App info, tap ⋮ in the top corner, choose \"Allow restricted settings\", then try again.",
+                        "If Android says the setting is restricted: $ALLOW_RESTRICTED_SETTINGS_STEPS",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

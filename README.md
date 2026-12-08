@@ -4,7 +4,7 @@ A personal, free screen-time app for Android. It blocks distracting apps, backs 
 
 No account, no ads, no tracking. The app has no internet permission, so your data cannot leave the phone.
 
-> **Status:** v0.1.1. It builds and its logic is covered by unit tests, but it has **not been run on a real phone or emulator**. Expect rough edges on first install. See [Not yet verified](#not-yet-verified).
+> **Status:** v0.1.2. It builds and its logic is covered by unit tests, but it has **not been run on a real phone or emulator**. Expect rough edges on first install. See [Not yet verified](#not-yet-verified).
 
 **[⬇ Download the latest APK](https://github.com/shwwwna/unscroll/releases/latest/download/Unscroll.apk)** · [All releases](https://github.com/shwwwna/unscroll/releases)
 
@@ -165,7 +165,7 @@ Everything here builds and passes its unit tests, but these parts need a real ph
 - The Shorts and Reels rules against the current versions of YouTube, Instagram, Facebook and Snapchat.
 - The strict-mode guard on your phone's Settings app, which differs by manufacturer.
 - Background reliability (session completion, daily scoring, reminders) under aggressive battery savers.
-- Screen layouts, which were reviewed in code but not rendered: the screenshot test could not run in the build environment because Maven Central was rate-limiting downloads.
+- Dialogs (such as the reward picker), which the screenshot test cannot render: Compose dialogs never settle under Robolectric. Every other screen is rendered by `:androidApp:testDebugUnitTest`.
 
 If something misbehaves, the most likely fixes are: allow restricted settings (Android 13+), turn off battery optimisation, or update a Shorts rule with the capture tool.
 

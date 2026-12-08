@@ -69,6 +69,7 @@ import app.unscroll.domain.shorts.ShortsTarget
 import app.unscroll.ui.apps.KnownDistractingApps
 import app.unscroll.ui.apps.PickerApp
 import app.unscroll.ui.apps.loadPickerApps
+import app.unscroll.ui.components.ALLOW_RESTRICTED_SETTINGS_STEPS
 import app.unscroll.ui.components.AppIcon
 import app.unscroll.ui.components.Stepper
 import app.unscroll.ui.components.SwitchRow
@@ -478,7 +479,7 @@ private fun BlockingStep(granted: Boolean, sdkInt: Int, openAppInfo: () -> Unit)
             Column(Modifier.padding(Gaps.l), verticalArrangement = Arrangement.spacedBy(Gaps.s)) {
                 Text("Switch greyed out?", style = MaterialTheme.typography.titleSmall)
                 Text(
-                    "Android restricts this for apps installed outside the Play Store. Open App info, tap ⋮ in the top corner, choose \"Allow restricted settings\", then try again.",
+                    "Android restricts this for apps installed outside the Play Store. $ALLOW_RESTRICTED_SETTINGS_STEPS",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 FilledTonalButton(onClick = openAppInfo) { Text("Open App info") }

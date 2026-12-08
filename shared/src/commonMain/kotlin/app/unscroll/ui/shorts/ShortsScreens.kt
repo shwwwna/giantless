@@ -227,6 +227,7 @@ fun ShortsRuleEditorRoute(graph: AppGraph, id: Long, prefillPackage: String, pre
     var enabled by rememberSaveable { mutableStateOf(true) }
     var note by rememberSaveable { mutableStateOf("") }
     var builtIn by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
     LaunchedEffect(id) {
         if (id != 0L) {
             // Flow first-value read; rules are few.
@@ -245,9 +246,18 @@ fun ShortsRuleEditorRoute(graph: AppGraph, id: Long, prefillPackage: String, pre
         title = if (id == 0L) "New rule" else "Edit rule",
         onBack = onDone,
         actions = {
-            if (id != 0L) IconButton(onClick = { graph.launch { graph.repo.deleteShortsRule(id) }; onDone() }) { Icon(Icons.Default.Delete, contentDescription = "Delete") }
+            if (id != 0L) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Default.Delete, contentDescription = "Delete") }
         },
     ) { padding ->
+        if (confirmDelete) {
+            ConfirmDialog(
+                "Delete this rule?",
+                if (builtIn) "Tap Reset on the rules list to bring it back." else "You can't undo this.",
+                "Delete",
+                { graph.launch { graph.repo.deleteShortsRule(id) }; onDone() },
+                { confirmDelete = false },
+            )
+        }
         if (!loaded) return@ScreenScaffold
         Column(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(Gaps.screen),

@@ -42,7 +42,7 @@ interface PlatformBridge {
     fun isInstalled(packageName: String): Boolean
     fun launchApp(packageName: String)
     /** Writes [content] to a temporary file and opens the share sheet for it. */
-    fun shareFile(fileName: String, mimeType: String, content: String)
+    suspend fun shareFile(fileName: String, mimeType: String, content: String)
 }
 
 interface UsageProvider {

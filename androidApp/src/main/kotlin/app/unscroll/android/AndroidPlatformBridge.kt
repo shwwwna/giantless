@@ -180,10 +180,12 @@ class AndroidPlatformBridge(private val app: Application) : PlatformBridge {
         pm.getLaunchIntentForPackage(packageName)?.let { start(it) }
     }
 
-    override fun shareFile(fileName: String, mimeType: String, content: String) {
-        val dir = File(app.cacheDir, "exports").apply { mkdirs() }
-        dir.listFiles()?.forEach { it.delete() }
-        val file = File(dir, fileName).apply { writeText(content) }
+    override suspend fun shareFile(fileName: String, mimeType: String, content: String) {
+        val file = withContext(Dispatchers.IO) {
+            val dir = File(app.cacheDir, "exports").apply { mkdirs() }
+            dir.listFiles()?.forEach { it.delete() }
+            File(dir, fileName).apply { writeText(content) }
+        }
         val uri = FileProvider.getUriForFile(app, "$ownPackageName.files", file)
         val send = Intent(Intent.ACTION_SEND)
             .setType(mimeType)
