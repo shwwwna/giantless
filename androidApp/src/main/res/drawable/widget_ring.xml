@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The Today screen's ring (150dp with a 14dp stroke), scaled to fit. Set the image level to the share of the goal
+    used: 1 is nothing, 10000 is exactly the goal, 10001 is over it. Drawn from 3 o'clock; the layout turns it to
+    start at 12.
+-->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape
+            android:innerRadius="61dp"
+            android:shape="ring"
+            android:thickness="14dp"
+            android:useLevel="false">
+            <size
+                android:width="150dp"
+                android:height="150dp" />
+            <solid android:color="@color/widget_track" />
+        </shape>
+    </item>
+    <item>
+        <level-list>
+            <item
+                android:drawable="@android:color/transparent"
+                android:maxLevel="1" />
+            <item
+                android:drawable="@drawable/widget_arc_ok"
+                android:maxLevel="7999" />
+            <item
+                android:drawable="@drawable/widget_arc_warn"
+                android:maxLevel="10000" />
+            <item android:maxLevel="10001">
+                <shape
+                    android:innerRadius="61dp"
+                    android:shape="ring"
+                    android:thickness="14dp"
+                    android:useLevel="false">
+                    <solid android:color="@color/widget_bad" />
+                </shape>
+            </item>
+        </level-list>
+    </item>
+</layer-list>

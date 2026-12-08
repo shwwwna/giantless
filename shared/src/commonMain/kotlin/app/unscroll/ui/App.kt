@@ -108,6 +108,8 @@ private fun MainNav(graph: AppGraph) {
                 ExternalDestination.CAPTURE_REVIEW -> nav.navigate(CaptureReviewDest) { launchSingleTop = true }
                 ExternalDestination.FOCUS -> nav.switchTab(FocusDest)
                 ExternalDestination.REWARDS -> nav.switchTab(RewardsDest)
+                // Not switchTab: that brings back a page left open on top of Today, such as Settings.
+                ExternalDestination.TODAY -> nav.popBackStack(TodayDest, inclusive = false)
             }
             graph.externalNav.value = null
         }

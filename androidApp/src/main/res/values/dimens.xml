@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Same corners as the cards in the app. -->
+    <dimen name="widget_radius">24dp</dimen>
+    <!-- "left" or "used" under the number in the ring. -->
+    <dimen name="widget_ring_label">12sp</dimen>
+</resources>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home screen widget in dark mode: the dark scheme in Theme.kt. -->
+    <color name="widget_card">#09100E</color>
+    <color name="widget_text">#DEE4E1</color>
+    <color name="widget_text_muted">#BEC9C5</color>
+    <color name="widget_track">#252B2A</color>
+    <color name="widget_primary">#6FD9C8</color>
+    <color name="widget_warn">#FFB347</color>
+    <color name="widget_bad">#F87171</color>
+    <color name="widget_flame">#FF8A4C</color>
+    <color name="widget_heart">#FF6B86</color>
+</resources>

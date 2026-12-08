@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- One line of text in the widget. The text shrinks to fit its line instead of being cut off. -->
+    <style name="WidgetLine">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:autoSizeMinTextSize">8dp</item>
+        <item name="android:autoSizeTextType">uniform</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">@color/widget_text</item>
+    </style>
+
+    <!-- Half a row in the tall widget: an icon, a number and its label, like the cards on the Today screen. -->
+    <style name="WidgetStat" parent="WidgetLine">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:autoSizeMaxTextSize">20sp</item>
+        <item name="android:gravity">center_horizontal</item>
+        <item name="android:maxLines">2</item>
+    </style>
+</resources>

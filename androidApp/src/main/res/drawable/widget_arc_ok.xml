@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Under 80% of the goal. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape
+            android:innerRadius="61dp"
+            android:shape="ring"
+            android:thickness="14dp"
+            android:useLevel="true">
+            <solid android:color="@color/widget_primary" />
+        </shape>
+    </item>
+    <!-- Round ends: one where the arc starts, one that turns with the level. -->
+    <item android:drawable="@drawable/widget_cap_ok" />
+    <item>
+        <rotate
+            android:drawable="@drawable/widget_cap_ok"
+            android:fromDegrees="0"
+            android:toDegrees="360" />
+    </item>
+</layer-list>

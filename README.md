@@ -4,7 +4,7 @@ A personal, free screen-time app for Android. It blocks distracting apps, backs 
 
 No account, no ads, no tracking. The app has no internet permission, so your data cannot leave the phone.
 
-> **Status:** v0.1.2. It builds and its logic is covered by unit tests, but it has **not been run on a real phone or emulator**. Expect rough edges on first install. See [Not yet verified](#not-yet-verified).
+> **Status:** v0.1.2. It builds and its logic is covered by unit tests. Setup, the Today screen and the widget have been tried on an Android 16 emulator, but it has **not been run on a real phone**. Expect rough edges on first install. See [Not yet verified](#not-yet-verified).
 
 **[⬇ Download the latest APK](https://github.com/shwwwna/unscroll/releases/latest/download/Unscroll.apk)** · [All releases](https://github.com/shwwwna/unscroll/releases)
 
@@ -14,6 +14,7 @@ No account, no ads, no tracking. The app has no internet permission, so your dat
 - Daily screen-time goal, measured from Android's usage statistics (the same source Digital Wellbeing uses).
 - Heads-up notification when you get close to the goal, and optional "block at goal" for distracting apps.
 - Apps can be left out of the goal (maps, music, work apps).
+- [Home screen widget](#home-screen-widget) with the time left today, your streak and your lives.
 
 **Blocking**
 - Focus sessions (25, 45, 60 or 90 minutes). Strict sessions can't be ended early.
@@ -53,6 +54,16 @@ No account, no ads, no tracking. The app has no internet permission, so your dat
 4. On Xiaomi, Samsung, Oppo, Vivo and similar phones, also allow **Autostart** and turn off battery optimisation for Unscroll. Otherwise the phone may stop the blocker in the background.
 
 Your first day is a warm-up and isn't scored. Scoring starts at the next midnight.
+
+## Home screen widget
+
+Press and hold an empty spot on the home screen, choose **Widgets**, then **Unscroll**, and add **Time left today**. It starts at 2×2. Press and hold it to stretch it wider.
+
+- The ring fills as you use up today's goal. It turns amber at 80% and red when you go over.
+- Your streak and lives appear when there's room. On phones with tall home screen cells, such as Pixels, that's already the case at 2×2.
+- Tap it to open Unscroll on the Today screen.
+
+It updates every time you return to the home screen, which needs the accessibility service. Without the service, it updates when you leave Unscroll, and in the background whenever Android allows it: every 15 minutes at best.
 
 ## Accessibility won't turn on
 
@@ -119,7 +130,7 @@ Requirements: JDK 17 or newer, Android SDK with platform 36 (`ANDROID_HOME` or `
 ```bash
 ./gradlew :shared:testDebugUnitTest       # unit tests for the engines (43 tests)
 ./gradlew :androidApp:assembleRelease     # APK in androidApp/build/outputs/apk/release/
-./gradlew :androidApp:testDebugUnitTest   # renders every screen to androidApp/build/screenshots/ (Robolectric)
+./gradlew :androidApp:testDebugUnitTest   # renders every screen and the widget to androidApp/build/screenshots/ (Robolectric)
 ```
 
 ### Signing and updates
@@ -150,10 +161,11 @@ shared/src/androidMain/   Database factory
 androidApp/src/main/kotlin/app/unscroll/android/
   GuardService.kt           Accessibility service: foreground app, blocking, Shorts, strict guard, capture button
   BlockActivity.kt          Block and "why are you opening this?" screens
+  GoalWidget.kt             Home screen widget (layouts are in res/layout/widget_*.xml)
   AndroidUsageProvider.kt   Screen time from UsageStatsManager events
   AndroidPlatformBridge.kt  Permissions, app list and icons, settings intents, file sharing
   AndroidNotifier.kt        Notifications
-  MaintenanceWorker.kt      Every 15 min: finish sessions, score days, reminders
+  MaintenanceWorker.kt      Every 15 min: finish sessions, score days, update the widget, reminders
 ```
 
 Stack: Kotlin 2.2, Compose Multiplatform 1.9, Material 3, Room 2.8 (KMP, bundled SQLite), kotlinx-datetime, WorkManager. minSdk 26 (Android 8), targetSdk 36.
@@ -165,6 +177,7 @@ Everything here builds and passes its unit tests, but these parts need a real ph
 - The Shorts and Reels rules against the current versions of YouTube, Instagram, Facebook and Snapchat.
 - The strict-mode guard on your phone's Settings app, which differs by manufacturer.
 - Background reliability (session completion, daily scoring, reminders) under aggressive battery savers.
+- The widget on your phone's own home screen app. It was tried on Android 16's standard one, and others size widgets differently.
 - Dialogs (such as the reward picker), which the screenshot test cannot render: Compose dialogs never settle under Robolectric. Every other screen is rendered by `:androidApp:testDebugUnitTest`.
 
 If something misbehaves, the most likely fixes are: allow restricted settings (Android 13+), turn off battery optimisation, or update a Shorts rule with the capture tool.

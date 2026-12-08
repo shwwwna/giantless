@@ -109,7 +109,7 @@ class ScreenshotTest {
         rule.mainClock.autoAdvance = false
         rule.setContent { UnscrollTheme(darkTheme = name.endsWith("dark")) { content() } }
         rule.mainClock.advanceTimeBy(1_000)
-        save(name, draw(rule.activity.window.decorView))
+        saveScreenshot(name, draw(rule.activity.window.decorView))
     }
 
     /**
@@ -120,11 +120,6 @@ class ScreenshotTest {
         val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         rule.runOnUiThread { view.draw(Canvas(bitmap)) }
         return bitmap
-    }
-
-    private fun save(name: String, bitmap: Bitmap) {
-        val dir = File(System.getProperty("screenshotDir") ?: "build/screenshots").apply { mkdirs() }
-        File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     @Test fun today() = shot("01-today") { TodayScreen(today, TodayActions()) }
@@ -336,4 +331,9 @@ class ScreenshotTest {
             BlockActions(),
         )
     }
+}
+
+internal fun saveScreenshot(name: String, bitmap: Bitmap) {
+    val dir = File(System.getProperty("screenshotDir") ?: "build/screenshots").apply { mkdirs() }
+    File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
 }

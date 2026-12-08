@@ -18,7 +18,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Where the app should navigate when opened from outside (e.g. a notification). */
-enum class ExternalDestination { CAPTURE_REVIEW, FOCUS, REWARDS }
+enum class ExternalDestination { CAPTURE_REVIEW, FOCUS, REWARDS, TODAY }
 
 /** Application-wide object graph, created once per process. */
 class AppGraph(

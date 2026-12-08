@@ -21,7 +21,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        handleIntent(intent)
+        // When Android restores the app, it passes the old intent again. Following it would leave the restored page.
+        if (savedInstanceState == null) handleIntent(intent)
         setContent { UnscrollApp(app.graph) }
     }
 
@@ -36,6 +37,12 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         app.bridge.notificationPermissionRequester = null
         super.onPause()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // The goal, or which apps count toward it, may have changed.
+        GoalWidget.refresh(this)
     }
 
     override fun onNewIntent(intent: Intent) {

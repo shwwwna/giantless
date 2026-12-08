@@ -3,4 +3,15 @@
     <color name="ic_launcher_background">#0F766E</color>
     <color name="window_light">#F6FAF9</color>
     <color name="window_dark">#0E1514</color>
+
+    <!-- Home screen widget. The launcher draws it, so it can't read the Compose theme: keep these equal to Theme.kt. -->
+    <color name="widget_card">#FFFFFF</color>
+    <color name="widget_text">#171D1B</color>
+    <color name="widget_text_muted">#3F4946</color>
+    <color name="widget_track">#E3EAE7</color>
+    <color name="widget_primary">#0E7A6D</color>
+    <color name="widget_warn">#E08600</color>
+    <color name="widget_bad">#DC2626</color>
+    <color name="widget_flame">#F26B1D</color>
+    <color name="widget_heart">#E5395B</color>
 </resources>

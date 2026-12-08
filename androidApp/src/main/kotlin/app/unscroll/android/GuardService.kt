@@ -70,10 +70,12 @@ class GuardService : AccessibilityService() {
 
     private var overlay: View? = null
     private val activityCache = HashMap<String, Boolean>()
+    private lateinit var homeApps: Set<String>
     private lateinit var neverBlock: Set<String>
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        homeApps = runCatching { findHomeApps() }.getOrDefault(emptySet())
         neverBlock = runCatching { buildNeverBlock() }.getOrDefault(emptySet())
         runCatching { app.bridge.refreshPermissions() }
         scope.launch { graph.capture.armed.collect { updateOverlay() } }
@@ -137,6 +139,8 @@ class GuardService : AccessibilityService() {
     }
 
     private fun onForeground(pkg: String) {
+        // Before the check below: unlocking to the home screen isn't a change of app, but time has passed.
+        if (pkg in homeApps) GoalWidget.refresh(this)
         if (pkg == foreground) return
         foreground = pkg
         recheckJob?.cancel()
@@ -198,11 +202,14 @@ class GuardService : AccessibilityService() {
         }
     }
 
-    private fun buildNeverBlock(): Set<String> {
+    private fun findHomeApps(): Set<String> {
         val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-        val launchers = packageManager.queryIntentActivities(home, 0).map { it.activityInfo.packageName }
+        return packageManager.queryIntentActivities(home, 0).map { it.activityInfo.packageName }.toSet()
+    }
+
+    private fun buildNeverBlock(): Set<String> {
         val dialer = runCatching { getSystemService(TelecomManager::class.java)?.defaultDialerPackage }.getOrNull()
-        return (launchers + listOfNotNull(dialer) + EMERGENCY_AND_SYSTEM + packageName).toSet()
+        return homeApps + listOfNotNull(dialer) + EMERGENCY_AND_SYSTEM + packageName
     }
 
     // ------------------------------------------------------------------ content: missed rechecks, Shorts, strict guard

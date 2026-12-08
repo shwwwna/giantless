@@ -55,3 +55,14 @@ Material Icons, round style, picked for meaning. `Bolt` means XP and nothing els
 - 16dp screen margins and 12dp between cards.
 - Touch targets are at least 44dp. On a 360dp phone, the stats bars use the full card width to reach that.
 - Rows that can run out of width (tier pills, emoji picks, chips) use `FlowRow`.
+
+## Home screen widget
+
+The Today card on its own: the same ring, colours and icons, so it's recognisable without a logo.
+
+- **Time left comes first.** It's the one thing worth a glance. It sits in the ring, except in the wide layout, which works like the Today card: the ring shows the time used, and the time left is the headline beside it.
+- **Over the goal, only the ring turns red.** The words stay neutral. People see their home screen dozens of times a day, and a calm coach doesn't shout every time.
+- **Details go where there's room:** under the ring in a tall widget, beside it in a wide one, left out of a small one. Home screen apps shape their cells differently, so the same 2×2 can be square or twice as tall as it is wide.
+- **Text shrinks to fit** instead of being cut off, also at the largest font size.
+- **Corners** use the system's widget radius from Android 12, to match the widgets around it. Before that they use the 24dp of the app's cards.
+- The home screen app draws the widget and can't read the Compose theme, so `res/values/colors.xml` repeats the colours from `Theme.kt`. Change both together.

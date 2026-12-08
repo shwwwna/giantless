@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Goal, streak and lives under the ring. Everything gets a share of the height, and text shrinks to fit its share. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_card"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="58">
+
+        <include
+            layout="@layout/widget_ring"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center" />
+    </FrameLayout>
+
+    <!-- At the top of its share, so it reads as part of the ring and not of the numbers below. -->
+    <TextView
+        android:id="@+id/goal"
+        style="@style/WidgetLine"
+        android:layout_height="0dp"
+        android:layout_marginTop="4dp"
+        android:layout_weight="12"
+        android:autoSizeMaxTextSize="12sp"
+        android:gravity="center_horizontal"
+        android:textColor="@color/widget_text_muted" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="4dp"
+        android:layout_weight="30"
+        android:baselineAligned="false">
+
+        <TextView
+            android:id="@+id/streak"
+            style="@style/WidgetStat"
+            android:drawableTop="@drawable/widget_flame" />
+
+        <TextView
+            android:id="@+id/lives"
+            style="@style/WidgetStat"
+            android:drawableTop="@drawable/widget_heart" />
+    </LinearLayout>
+</LinearLayout>

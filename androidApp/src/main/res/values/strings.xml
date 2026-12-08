@@ -5,4 +5,7 @@
     <string name="accessibility_summary">Blocks distracting apps, Shorts and Reels</string>
     <string name="admin_description">Stops Unscroll from being uninstalled until you turn this off in Unscroll\'s settings.</string>
     <string name="admin_disable_warning">Turning this off lets Unscroll be uninstalled. Your blocks will keep working until you do.</string>
+    <string name="widget_label">Time left today</string>
+    <string name="widget_description">What\'s left of today\'s screen-time goal, plus your streak and lives when there\'s room.</string>
+    <string name="widget_loading">Loading your screen time…</string>
 </resources>
