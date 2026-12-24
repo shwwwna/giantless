@@ -39,10 +39,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.unscroll.AppGraph
+import app.unscroll.core.plural
 import app.unscroll.data.ShortsRuleEntity
 import app.unscroll.domain.shorts.ShortsMatchKind
 import app.unscroll.domain.shorts.ShortsMatcher
@@ -118,7 +121,7 @@ fun ShortsScreen(state: ShortsState, actions: ShortsActions) {
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                             )
                         }
-                        Switch(checked = state.masterOn, onCheckedChange = actions.setMaster)
+                        Switch(checked = state.masterOn, onCheckedChange = actions.setMaster, modifier = Modifier.semantics { contentDescription = "Block short videos" })
                     }
                 }
             }
@@ -132,12 +135,12 @@ fun ShortsScreen(state: ShortsState, actions: ShortsActions) {
                             Column(Modifier.weight(1f)) {
                                 Text(t.target.title, style = MaterialTheme.typography.bodyLarge)
                                 Text(
-                                    if (t.installed) "${t.target.subtitle} · ${t.ruleCount} rules" else "Not installed",
+                                    if (t.installed) "${t.target.subtitle} · ${plural(t.ruleCount, "rule")}" else "Not installed",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            Switch(checked = t.enabled && state.masterOn, enabled = state.masterOn, onCheckedChange = { actions.setTarget(t.target, it) })
+                            Switch(checked = t.enabled && state.masterOn, enabled = state.masterOn, onCheckedChange = { actions.setTarget(t.target, it) }, modifier = Modifier.semantics { contentDescription = t.target.title })
                         }
                     }
                     if (state.tiktokInstalled) {
@@ -149,7 +152,7 @@ fun ShortsScreen(state: ShortsState, actions: ShortsActions) {
                                 Text("TikTok", style = MaterialTheme.typography.bodyLarge)
                                 Text("It's all short video, so the whole app is blocked", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            Switch(checked = state.tiktokBlocked, onCheckedChange = actions.setTikTok)
+                            Switch(checked = state.tiktokBlocked, onCheckedChange = actions.setTikTok, modifier = Modifier.semantics { contentDescription = "TikTok" })
                         }
                     }
                 }
@@ -205,7 +208,7 @@ fun ShortsScreen(state: ShortsState, actions: ShortsActions) {
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Switch(checked = r.enabled, onCheckedChange = { actions.toggleRule(r, it) })
+                        Switch(checked = r.enabled, onCheckedChange = { actions.toggleRule(r, it) }, modifier = Modifier.semantics { contentDescription = r.pattern })
                     }
                 }
             }

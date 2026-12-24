@@ -43,6 +43,7 @@ import app.unscroll.core.formatTimeOfDay
 import app.unscroll.data.SettingsEntity
 import app.unscroll.domain.game.scoringText
 import app.unscroll.platform.PermissionState
+import app.unscroll.service.RestoreState
 import app.unscroll.ui.components.ALLOW_RESTRICTED_SETTINGS_STEPS
 import app.unscroll.ui.components.Banner
 import app.unscroll.ui.components.ConfirmDialog
@@ -67,6 +68,9 @@ data class SettingsState(
     val sdkInt: Int = 34,
     val versionName: String = "",
     val exportFailed: Boolean = false,
+    val restore: RestoreState = RestoreState.Idle,
+    /** What's in the chosen file, for [RestoreState.Ready]. */
+    val restoreText: String = "",
 )
 
 data class SettingsActions(
@@ -85,6 +89,9 @@ data class SettingsActions(
     val openShorts: () -> Unit = {},
     val export: () -> Unit = {},
     val dismissExportError: () -> Unit = {},
+    val restore: () -> Unit = {},
+    val confirmRestore: () -> Unit = {},
+    val dismissRestore: () -> Unit = {},
     val resetProgress: () -> Unit = {},
     val showLocked: () -> Unit = {},
 )
@@ -93,6 +100,8 @@ data class SettingsActions(
 fun SettingsScreen(state: SettingsState, actions: SettingsActions) {
     val s = state.settings
     val locked = state.strictUntilText != null
+    // A higher goal, or fewer apps counted, would lift "Block at goal".
+    val goalLocked = locked && s.hardLimitAtGoal
     val is24h = LocalIs24h.current
     var confirmReset by remember { mutableStateOf(false) }
     var showRules by remember { mutableStateOf(false) }
@@ -160,7 +169,7 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) {
                         Text("Screen time goal", style = MaterialTheme.typography.bodyLarge)
                         Text("Stay under this to keep your streak", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    Stepper(s.dailyGoalMinutes, { v -> actions.update { it.copy(dailyGoalMinutes = v) } }, 15..720, step = 15, format = ::formatMinutes)
+                    Stepper(s.dailyGoalMinutes, { v -> if (goalLocked && v > s.dailyGoalMinutes) actions.showLocked() else actions.update { it.copy(dailyGoalMinutes = v) } }, 15..720, step = 15, format = ::formatMinutes)
                 }
                 HorizontalDivider(Modifier.padding(vertical = Gaps.xs))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -179,7 +188,7 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) {
             SectionHeader("Apps")
             UCard(contentPadding = PaddingValues(vertical = Gaps.s)) {
                 ValueRow("Distracting apps", "${state.distractingCount}", "Blocked by focus sessions and schedules") { if (locked) actions.showLocked() else actions.editDistracting() }
-                ValueRow("Not counted toward goal", "${state.excludedCount}", "e.g. maps, music or work apps", actions.editExcluded)
+                ValueRow("Not counted toward goal", "${state.excludedCount}", "e.g. maps, music or work apps") { if (goalLocked) actions.showLocked() else actions.editExcluded() }
                 if (state.permissions.accessibilityOffered) {
                     ValueRow("Shorts & Reels", if (s.shortsEnabled && state.permissions.accessibility) "On" else "Off", null, actions.openShorts)
                 }
@@ -263,6 +272,7 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) {
             SectionHeader("Data")
             UCard(contentPadding = PaddingValues(vertical = Gaps.s)) {
                 ValueRow("Export my data", "JSON", "Everything stays on this phone unless you share it", actions.export)
+                ValueRow("Restore an export", "", "Bring back your streak, history, rules and settings from a file", actions.restore)
                 ValueRow("Reset progress", "", "Clears XP, coins, streaks and history. Keeps your rules and rewards.") { confirmReset = true }
             }
 
@@ -292,6 +302,7 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) {
             text = { Text("Nothing was shared. Try again in a moment.") },
         )
     }
+    RestoreDialogs(state, actions)
     if (showRules) {
         AlertDialog(
             onDismissRequest = { showRules = false },
@@ -299,6 +310,35 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) {
             icon = { Icon(Icons.Default.Info, contentDescription = null) },
             title = { Text("How scoring works") },
             text = { Text(scoringText(), modifier = Modifier.verticalScroll(rememberScrollState())) },
+        )
+    }
+}
+
+@Composable
+private fun RestoreDialogs(state: SettingsState, actions: SettingsActions) {
+    when (val r = state.restore) {
+        RestoreState.Idle -> Unit
+        // Not ConfirmDialog: that also dismisses on confirm, which would drop the file before it's restored.
+        is RestoreState.Ready -> AlertDialog(
+            onDismissRequest = actions.dismissRestore,
+            confirmButton = { TextButton(onClick = actions.confirmRestore) { Text("Restore") } },
+            dismissButton = { TextButton(onClick = actions.dismissRestore) { Text("Cancel") } },
+            title = { Text("Restore this export?") },
+            text = { Text(state.restoreText) },
+        )
+        is RestoreState.Failed -> AlertDialog(
+            onDismissRequest = actions.dismissRestore,
+            confirmButton = { TextButton(onClick = actions.dismissRestore) { Text("OK") } },
+            icon = { Icon(Icons.Default.Warning, contentDescription = null) },
+            title = { Text("Couldn't restore") },
+            text = { Text(r.message) },
+        )
+        RestoreState.Done -> AlertDialog(
+            onDismissRequest = actions.dismissRestore,
+            confirmButton = { TextButton(onClick = actions.dismissRestore) { Text("OK") } },
+            icon = { Icon(Icons.Default.CheckCircle, contentDescription = null) },
+            title = { Text("Everything is back") },
+            text = { Text("Your streak, history, rules and settings were restored.") },
         )
     }
 }

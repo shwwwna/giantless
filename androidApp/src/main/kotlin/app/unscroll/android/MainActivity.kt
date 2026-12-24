@@ -18,6 +18,8 @@ class MainActivity : ComponentActivity() {
         app.bridge.refreshPermissions()
     }
 
+    private val filePicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { app.bridge.onFilePicked(it) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -31,11 +33,13 @@ class MainActivity : ComponentActivity() {
         app.bridge.notificationPermissionRequester = {
             if (Build.VERSION.SDK_INT >= 33) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
+        app.bridge.filePicker = { filePicker.launch(it) }
         app.bridge.refreshPermissions()
     }
 
     override fun onPause() {
         app.bridge.notificationPermissionRequester = null
+        app.bridge.filePicker = null
         super.onPause()
     }
 

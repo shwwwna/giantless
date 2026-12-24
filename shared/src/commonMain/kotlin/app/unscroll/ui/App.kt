@@ -145,7 +145,7 @@ private fun MainNav(graph: AppGraph) {
             composable<StatsDest> { StatsRoute(graph) }
             composable<RewardsDest> { RewardsRoute(graph, nav) }
             composable<SettingsDest> { SettingsRoute(graph, nav, locked) }
-            composable<ShortsDest> { ShortsRoute(graph, nav) }
+            composable<ShortsDest> { ShortsRoute(graph, nav, locked) }
             composable<ShortsRuleDest> {
                 val r = it.toRoute<ShortsRuleDest>()
                 ShortsRuleEditorRoute(graph, r.id, r.pkg, r.kind, r.pattern, onDone = back)

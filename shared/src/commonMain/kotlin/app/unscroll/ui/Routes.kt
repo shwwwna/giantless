@@ -19,6 +19,7 @@ import app.unscroll.core.formatMoney
 import app.unscroll.core.formatShortDate
 import app.unscroll.core.formatTimeOfDay
 import app.unscroll.core.formatWhen
+import app.unscroll.core.plural
 import app.unscroll.core.plusDays
 import app.unscroll.core.startMillis
 import app.unscroll.core.today
@@ -26,9 +27,9 @@ import app.unscroll.core.weekStart
 import app.unscroll.data.AppRuleEntity
 import app.unscroll.data.Counters
 import app.unscroll.data.DayRecordEntity
+import app.unscroll.data.ExportBundle
 import app.unscroll.data.ProfileEntity
 import app.unscroll.data.SessionEntity
-import app.unscroll.data.SessionStatus
 import app.unscroll.data.SettingsEntity
 import app.unscroll.data.csvToSet
 import app.unscroll.data.decodeTopApps
@@ -41,6 +42,7 @@ import app.unscroll.domain.game.Tier
 import app.unscroll.domain.shorts.ShortsTarget
 import app.unscroll.domain.usage.UsageSummary
 import app.unscroll.platform.PlatformBridge
+import app.unscroll.service.RestoreState
 import app.unscroll.service.TodayUsage
 import app.unscroll.ui.apps.AppMultiPicker
 import app.unscroll.ui.apps.AppSinglePicker
@@ -87,6 +89,10 @@ private val ShortsToggles = ShortsTarget.entries.filter { it != ShortsTarget.CUS
 
 internal fun lockedText(until: Long, now: Long, zone: TimeZone, is24h: Boolean): String =
     "This would weaken blocking, so it stays locked until ${formatWhen(until, now, zone, is24h)}. You can still add new schedules and limits."
+
+private fun restoreText(b: ExportBundle, zone: TimeZone, is24h: Boolean): String =
+    "Exported ${formatDateTime(b.exportedAt, zone, is24h)}: a ${b.profile.streak}-day streak, ${b.profile.coins} coins and ${plural(b.days.size, "day")} of history. " +
+        "It replaces everything in Giantless now. You can't undo this."
 
 /** Runs [action] unless strict mode is on, in which case it explains the lock. */
 private fun AppGraph.unlessStrict(locked: LockedNotice, is24h: Boolean, action: () -> Unit) {
@@ -234,7 +240,7 @@ internal fun FocusRoute(graph: AppGraph, nav: NavController, locked: LockedNotic
                 name = s.name,
                 daysText = Schedules.daysLabel(s.daysMask),
                 timeText = if (s.startMinute == s.endMinute) "All day" else "${formatTimeOfDay(s.startMinute, is24h)} to ${formatTimeOfDay(s.endMinute, is24h)}",
-                appsText = csvToSet(s.packagesCsv)?.let { "${it.size} chosen apps" } ?: "Distracting apps",
+                appsText = csvToSet(s.packagesCsv)?.let { plural(it.size, "chosen app") } ?: "Distracting apps",
                 strict = s.strict,
                 enabled = s.enabled,
                 activeNow = Schedules.activeEnd(s.toRule(), now, zone) != null,
@@ -272,7 +278,6 @@ internal fun StatsRoute(graph: AppGraph) {
     val settings by repo.settings.collectAsState(SettingsEntity())
     val profile by repo.profile.collectAsState(ProfileEntity())
     val days by repo.recentDays.collectAsState(emptyList())
-    val sessions by repo.recentSessions.collectAsState(emptyList())
     val rules by repo.appRules.collectAsState(emptyList())
     val usageLoad = rememberTodayUsage(graph, settings.dailyGoalMinutes)
     val usage = usageLoad.usage
@@ -286,7 +291,7 @@ internal fun StatsRoute(graph: AppGraph) {
     // Android keeps some history, so days Giantless never scored (e.g. before it was installed) can still be shown.
     var history by remember { mutableStateOf<Map<LocalDate, UsageSummary>>(emptyMap()) }
     LaunchedEffect(today, byDate.keys) {
-        val missing = (1..13).map { today.plusDays(-it) }.filter { it.toString() !in byDate && it !in history }
+        val missing = (1..14).map { today.plusDays(-it) }.filter { it.toString() !in byDate && it !in history }
         if (missing.isNotEmpty()) {
             history = history + missing.associateWith { d -> runCatching { graph.usage.usageForDay(d) }.getOrDefault(UsageSummary.EMPTY) }
         }
@@ -345,7 +350,7 @@ internal fun StatsRoute(graph: AppGraph) {
     )
     val weekStart = today.weekStart()
     val weekStartMs = weekStart.startMillis(zone)
-    val finished = sessions.filter { it.status == SessionStatus.COMPLETED && it.startedAt >= weekStartMs }
+    val finished by remember(weekStartMs) { repo.completedSessionsSince(weekStartMs) }.collectAsState(emptyList())
     val calendarStart = weekStart.plusDays(-28)
     val calendar = (0 until 35).map { i ->
         val d = calendarStart.plusDays(i)
@@ -414,7 +419,7 @@ internal fun RewardsRoute(graph: AppGraph, nav: NavController) {
 }
 
 @Composable
-internal fun ShortsRoute(graph: AppGraph, nav: NavController) {
+internal fun ShortsRoute(graph: AppGraph, nav: NavController, locked: LockedNotice) {
     val repo = graph.repo
     val platform = graph.platform
     val settings by repo.settings.collectAsState(SettingsEntity())
@@ -439,16 +444,20 @@ internal fun ShortsRoute(graph: AppGraph, nav: NavController) {
         lastCapture = last,
         blockedToday = blocked,
     )
-    val actions = remember(nav, tiktok) {
+    val is24h = LocalIs24h.current
+    val actions = remember(nav, tiktok, is24h) {
+        /** Turning blocking on is always fine; turning it off waits for strict mode to end. */
+        fun change(on: Boolean, action: suspend () -> Unit) =
+            if (on) graph.launch(action) else graph.unlessStrict(locked, is24h) { graph.launch(action) }
         ShortsActions(
             back = { nav.popBackStack() },
-            setMaster = { on -> graph.launch { repo.updateSettings { it.copy(shortsEnabled = on) } } },
-            setTarget = { t, on -> graph.launch { repo.updateSettings { it.withShortsTarget(t, on) } } },
+            setMaster = { on -> change(on) { repo.updateSettings { it.copy(shortsEnabled = on) } } },
+            setTarget = { t, on -> change(on) { repo.updateSettings { it.withShortsTarget(t, on) } } },
             setTikTok = { on ->
-                graph.launch { tiktok.forEach { pkg -> repo.updateAppRule(pkg, platform.appLabel(pkg)) { it.copy(alwaysBlocked = on) } } }
+                change(on) { tiktok.forEach { pkg -> repo.updateAppRule(pkg, platform.appLabel(pkg)) { it.copy(alwaysBlocked = on) } } }
             },
-            toggleRule = { r, on -> graph.launch { repo.saveShortsRule(r.copy(enabled = on)) } },
-            editRule = { id -> nav.navigate(ShortsRuleDest(id)) },
+            toggleRule = { r, on -> change(on) { repo.saveShortsRule(r.copy(enabled = on)) } },
+            editRule = { id -> graph.unlessStrict(locked, is24h) { nav.navigate(ShortsRuleDest(id)) } },
             addRule = { nav.navigate(ShortsRuleDest(0)) },
             resetRules = { graph.launch { repo.resetBuiltInShortsRules() } },
             startCapture = { graph.capture.arm() },
@@ -521,6 +530,7 @@ internal fun SettingsRoute(graph: AppGraph, nav: NavController, locked: LockedNo
     val zone = graph.clock.zone()
     val scope = rememberCoroutineScope()
     var exportFailed by remember { mutableStateOf(false) }
+    val restore by graph.backup.state.collectAsState()
     val s = settings ?: return LoadingScreen("Settings") { nav.popBackStack() }
     val until = graph.blocker.strictUntil(snapshot, now)
     val actions = remember(nav, is24h) {
@@ -547,6 +557,13 @@ internal fun SettingsRoute(graph: AppGraph, nav: NavController, locked: LockedNo
                 }
             },
             dismissExportError = { exportFailed = false },
+            restore = { graph.unlessStrict(locked, is24h) { graph.launch { graph.backup.choose() } } },
+            confirmRestore = { graph.launch { graph.backup.confirm() } },
+            dismissRestore = {
+                val done = graph.backup.state.value == RestoreState.Done
+                graph.backup.dismiss()
+                if (done) nav.popBackStack(TodayDest, inclusive = false)
+            },
             resetProgress = { graph.launch { graph.repo.resetProgress() } },
             showLocked = { graph.unlessStrict(locked, is24h) {} },
         )
@@ -561,6 +578,8 @@ internal fun SettingsRoute(graph: AppGraph, nav: NavController, locked: LockedNo
             sdkInt = platform.sdkInt,
             versionName = platform.appVersion,
             exportFailed = exportFailed,
+            restore = restore,
+            restoreText = (restore as? RestoreState.Ready)?.backup?.let { restoreText(it, zone, is24h) }.orEmpty(),
         ),
         actions,
     )

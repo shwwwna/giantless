@@ -18,6 +18,9 @@ fun formatDuration(ms: Long): String {
     }
 }
 
+/** "1 app", "2 apps". */
+fun plural(count: Int, singular: String): String = if (count == 1) "1 $singular" else "$count ${singular}s"
+
 fun formatMinutes(minutes: Int): String = formatDuration(minutes * MINUTE_MS)
 
 /** "1:05:09" or "4:09". */
@@ -46,21 +49,6 @@ fun formatTimeOfDay(minuteOfDay: Int, is24h: Boolean): String {
     val suffix = if (h < 12) "AM" else "PM"
     val h12 = when (val x = h % 12) { 0 -> 12; else -> x }
     return "$h12:${m.pad2()} $suffix"
-}
-
-/** Parses "5", "5.5", "5.50" into cents. Returns null for invalid input. */
-fun parseMoneyToCents(text: String): Int? {
-    val t = text.trim().replace(',', '.')
-    if (t.isEmpty()) return null
-    val parts = t.split('.')
-    if (parts.size > 2) return null
-    val whole = parts[0].ifEmpty { "0" }.toIntOrNull() ?: return null
-    val frac = if (parts.size == 2) {
-        val f = parts[1].take(2).padEnd(2, '0')
-        f.toIntOrNull() ?: return null
-    } else 0
-    if (whole < 0 || whole > 100_000) return null
-    return whole * 100 + frac
 }
 
 /** "10:30 PM" today, "tomorrow 7:00 AM", or "Mon 7:00 AM" further out. */

@@ -18,13 +18,16 @@ import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import app.unscroll.ui.components.DayChips
+import app.unscroll.ui.components.SwitchRow
 import app.unscroll.data.JarEntryEntity
 import app.unscroll.data.JarReason
 import app.unscroll.data.RedemptionEntity
@@ -236,6 +239,33 @@ class ScreenshotTest {
 
     // No test for the reward dialog: once a Compose dialog opens, Robolectric never reaches idle here
     // (AppNotIdleException), with either the old Row or the new FlowRow. Check that dialog on a device.
+
+    /** Screen readers hear one switch per row, with its state, and hear which apps are chosen. */
+    @Test fun switchRowIsOneControl() {
+        var on = false
+        rule.setContent { UnscrollTheme { SwitchRow("Strict", "Can't be skipped", on) { on = it } } }
+        rule.onNodeWithText("Strict").assertIsOff().performClick()
+        assertEquals(true, on)
+    }
+
+    /** With "Block at goal" on, a higher goal would unblock apps, so strict mode allows only a lower one. */
+    @Test fun strictModeLocksRaisingTheGoal() {
+        var goal = 120
+        var locked = 0
+        val settings = SettingsEntity(onboardingDone = true, dailyGoalMinutes = goal, hardLimitAtGoal = true)
+        rule.setContent {
+            UnscrollTheme {
+                SettingsScreen(
+                    SettingsState(settings, strictUntilText = "7:00 AM"),
+                    SettingsActions(update = { goal = it(settings).dailyGoalMinutes }, showLocked = { locked++ }),
+                )
+            }
+        }
+        rule.onAllNodesWithContentDescription("More").onFirst().performScrollTo().performClick()
+        assertEquals(120 to 1, goal to locked)
+        rule.onAllNodesWithContentDescription("Less").onFirst().performClick()
+        assertEquals(105 to 1, goal to locked)
+    }
 
     @Test fun rewards() = shot("05-rewards") { RewardsScreen(rewardsState(), RewardsActions()) }
 

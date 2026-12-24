@@ -120,7 +120,12 @@ class AppGate(
     /** [again] shows it even if the same app was blocked a moment ago. */
     fun showBlock(request: BlockRequest, again: Boolean = false) {
         val now = SystemClock.elapsedRealtime()
-        if (!again && request.packageName == lastBlockPkg && now - lastBlockAt < 1_500) return
+        val wait = lastBlockAt + REPEAT_BLOCK_MS - now
+        if (!again && request.packageName == lastBlockPkg && wait > 0) {
+            // Closed and opened again right away. Look again shortly, or the app would stay open unblocked.
+            scheduleRecheck(request.packageName, graph.clock.nowMillis() + wait)
+            return
+        }
         lastBlockPkg = request.packageName
         lastBlockAt = now
         try {
@@ -156,6 +161,9 @@ class AppGate(
     }
 
     private companion object {
+        /** The same app doesn't get a second block screen within this time. */
+        const val REPEAT_BLOCK_MS = 1_500L
+
         /** Never blocked, whatever the rules say: system UI and emergency calling. */
         val EMERGENCY_AND_SYSTEM = setOf(
             "com.android.systemui",

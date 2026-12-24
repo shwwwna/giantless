@@ -117,7 +117,12 @@ class AppWatchService : Service() {
             .setShowWhen(false)
             .build()
         val type = if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0
-        ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, type)
+        try {
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, type)
+        } catch (_: IllegalStateException) {
+            // Android can refuse this when it restarts the service in the background. Without the catch the app would crash.
+            stopSelf()
+        }
     }
 
     companion object {

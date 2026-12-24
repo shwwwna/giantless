@@ -110,8 +110,11 @@ object BlockEngine {
             return BlockDecision.Block(BlockReason.SCHEDULE, end, strict = true, breakAllowed = false, scheduleName = s.name)
         }
 
-        // 3. An earned break unlocks the app for a few minutes.
-        if (i.breakEndsAt != null && i.breakEndsAt > now) return BlockDecision.Allow(recheckAt = i.breakEndsAt)
+        // 3. An earned break unlocks the app for a few minutes, or until a strict schedule starts.
+        if (i.breakEndsAt != null && i.breakEndsAt > now) {
+            val strictStart = Schedules.nextStart(relevantSchedules.filter { it.strict }, now, i.zone)
+            return BlockDecision.Allow(recheckAt = listOfNotNull(i.breakEndsAt, strictStart).min())
+        }
 
         // 4-5. Regular session and schedules.
         if (session != null) {

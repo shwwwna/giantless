@@ -23,6 +23,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.unscroll.ui.components.AppIcon
@@ -133,7 +135,7 @@ fun FocusScreen(state: FocusState, actions: FocusActions) {
                             Text("${s.timeText} · ${s.daysText}", style = MaterialTheme.typography.bodyMedium)
                             Text(s.appsText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        Switch(checked = s.enabled, onCheckedChange = { actions.toggleSchedule(s.id, it) })
+                        Switch(checked = s.enabled, onCheckedChange = { actions.toggleSchedule(s.id, it) }, modifier = Modifier.semantics { contentDescription = s.name })
                     }
                 }
             }
