@@ -19,8 +19,22 @@ android {
         applicationId = "app.unscroll"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 3
-        versionName = "0.1.2"
+        versionCode = 4
+        versionName = "0.1.3"
+    }
+
+    // Same app, ID and signing key, so either can be installed over the other without losing data.
+    flavorDimensions += "blocking"
+    productFlavors {
+        create("full") {
+            dimension = "blocking"
+            isDefault = true
+        }
+        // No accessibility service at all (see src/bank): many banking apps refuse to run next to one.
+        create("bank") {
+            dimension = "blocking"
+            versionNameSuffix = "-bank"
+        }
     }
 
     signingConfigs {
@@ -56,7 +70,7 @@ android {
             isIncludeAndroidResources = true
             all {
                 it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
-                it.systemProperty("screenshotDir", layout.buildDirectory.dir("screenshots").get().asFile.absolutePath)
+                it.systemProperty("screenshotDir", layout.buildDirectory.dir("screenshots/${it.name}").get().asFile.absolutePath)
                 it.maxHeapSize = "3g"
             }
         }

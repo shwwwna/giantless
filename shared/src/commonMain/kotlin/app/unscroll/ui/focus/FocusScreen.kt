@@ -56,7 +56,8 @@ data class FocusState(
     val distractingLabels: List<String> = emptyList(),
     val schedules: List<ScheduleUi> = emptyList(),
     val limits: List<LimitUi> = emptyList(),
-    val shortsSummary: String = "",
+    /** Null in the bank-friendly build, which can't block Shorts and Reels. */
+    val shortsSummary: String? = "",
 )
 
 data class FocusActions(
@@ -99,7 +100,7 @@ fun FocusScreen(state: FocusState, actions: FocusActions) {
                     }
                 }
             }
-            item {
+            if (state.shortsSummary != null) item {
                 UCard(onClick = actions.openShorts) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(AppIcons.Video, contentDescription = null, tint = game.xp)

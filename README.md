@@ -4,9 +4,19 @@ A personal, free screen-time app for Android. It blocks distracting apps, backs 
 
 No account, no ads, no tracking. The app has no internet permission, so your data cannot leave the phone.
 
-> **Status:** v0.1.2. It builds and its logic is covered by unit tests. Setup, the Today screen and the widget have been tried on an Android 16 emulator, but it has **not been run on a real phone**. Expect rough edges on first install. See [Not yet verified](#not-yet-verified).
+> **Status:** v0.1.3. It builds and its logic is covered by unit tests. Setup, the Today screen and the widget have been tried on an Android 16 emulator, but it has **not been run on a real phone**. Expect rough edges on first install. See [Not yet verified](#not-yet-verified).
 
-**[⬇ Download the latest APK](https://github.com/shwwwna/giantless/releases/latest/download/Giantless.apk)** · [All releases](https://github.com/shwwwna/giantless/releases)
+**Pick one download:**
+
+| | [⬇ Giantless](https://github.com/shwwwna/giantless/releases/latest/download/Giantless.apk) | [⬇ Giantless bank-friendly](https://github.com/shwwwna/giantless/releases/latest/download/Giantless-bank-friendly.apk) |
+|---|---|---|
+| Sessions, schedules, limits, pauses, streaks, widget | Yes | Yes |
+| Shorts and Reels blocking | Yes | No |
+| Closes its own settings pages in strict mode | Yes | No |
+| Contains an accessibility service | Yes | No |
+| Best if | You don't use banking apps on this phone | You do |
+
+It's the same app: install either one over the other and your streak, coins and settings stay. See [Banking apps](#banking-apps). [All releases](https://github.com/shwwwna/giantless/releases)
 
 ## Features
 
@@ -42,19 +52,34 @@ No account, no ads, no tracking. The app has no internet permission, so your dat
 
 ## Install
 
-1. On your phone, open the [download link](https://github.com/shwwwna/giantless/releases/latest/download/Giantless.apk) and open the downloaded file. Allow installing from that source when Android asks.
+1. On your phone, open one of the download links above and open the downloaded file. Allow installing from that source when Android asks.
 2. Open Giantless and follow the setup. It asks for:
    - **Usage access**: measures screen time.
-   - **Accessibility service**: detects which app is open, blocks apps, and leaves Shorts and Reels screens.
+   - **Accessibility service**: detects which app is open, blocks apps, and leaves Shorts and Reels screens. Not in the bank-friendly version.
+   - **Display over other apps**: lets the bank-friendly version bring up the block screen. In the normal version, use it instead of the accessibility service.
    - **Notifications**: session timer, goal heads-up, daily results.
    - **Unrestricted battery**: stops Android from putting the blocker to sleep.
    - **Uninstall protection**: optional.
-3. **Android 13 and newer:** sideloaded apps can't turn on an accessibility service until you allow it. If the switch is greyed out or you see "Restricted setting":
+3. **Android 13 and newer:** sideloaded apps can't turn on an accessibility service (and on newer versions, some other permissions) until you allow it. If the switch is greyed out or you see "Restricted setting":
    open **Settings > Apps > Giantless**, tap **⋮** (top right), choose **Allow restricted settings**, then turn on the service again.
    If the switch still won't turn on, see [Accessibility won't turn on](#accessibility-wont-turn-on).
 4. On Xiaomi, Samsung, Oppo, Vivo and similar phones, also allow **Autostart** and turn off battery optimisation for Giantless. Otherwise the phone may stop the blocker in the background.
 
 Your first day is a warm-up and isn't scored. Scoring starts at the next midnight.
+
+## Banking apps
+
+Many banking apps refuse to open while an accessibility service from outside the Play Store is on, because malware uses the same access. Google Play Protect can also block installing an app that contains one, in some countries. Giantless doesn't try to hide from either check. Use the bank-friendly version, which has no accessibility service.
+
+**If a bank still complains:**
+1. In Android's **Settings > Accessibility**, check that no other downloaded app is on.
+2. Turn off **Developer options**, including USB debugging. Some banks refuse to open with them on.
+3. In Giantless's Settings, turn off **Uninstall protection**.
+4. If the bank objects to any app from outside the Play Store, no setting in Giantless can change that.
+
+**Already using the normal version?** Install the bank-friendly one over it. Or keep it, turn off its accessibility service, and turn on **Display over other apps** in Giantless's Settings. Open Giantless once afterwards so blocking starts again.
+
+The bank-friendly version notices an app up to half a second after it opens, and shows a small "Blocking is on" notification while it runs. On Xiaomi, Oppo and Vivo phones, also allow **Display pop-up windows while running in the background** in App info.
 
 ## Home screen widget
 
@@ -64,7 +89,7 @@ Press and hold an empty spot on the home screen, choose **Widgets**, then **Gian
 - Your streak and lives appear when there's room. On phones with tall home screen cells, such as Pixels, that's already the case at 2×2.
 - Tap it to open Giantless on the Today screen.
 
-It updates every time you return to the home screen, which needs the accessibility service. Without the service, it updates when you leave Giantless, and in the background whenever Android allows it: every 15 minutes at best.
+It updates every time you return to the home screen while blocking is on. Otherwise, it updates when you leave Giantless, and in the background whenever Android allows it: every 15 minutes at best.
 
 ## Accessibility won't turn on
 
@@ -120,7 +145,8 @@ Strict mode is meant to be hard to escape, but there is always a way out:
 ## Privacy
 
 - No `INTERNET` permission. Nothing is uploaded, and there is no analytics.
-- The accessibility service reads screen structure only to identify the app in front, look for the Shorts and Reels patterns above, and (in strict mode) check whether a Settings page mentions Giantless. Nothing is stored except the result of a capture you start yourself.
+- The bank-friendly version has no accessibility service. It only reads Android's usage history: which app was opened, and when.
+- In the normal version, the accessibility service reads screen structure only to identify the app in front, look for the Shorts and Reels patterns above, and (in strict mode) check whether a Settings page mentions Giantless. Nothing is stored except the result of a capture you start yourself.
 - All data lives in a local database. **Settings > Export my data** produces a JSON file you can share or keep.
 - Android cloud backup is off.
 
@@ -130,8 +156,8 @@ Requirements: JDK 17 or newer, Android SDK with platform 36 (`ANDROID_HOME` or `
 
 ```bash
 ./gradlew :shared:testDebugUnitTest       # unit tests for the engines (56 tests)
-./gradlew :androidApp:assembleRelease     # APK in androidApp/build/outputs/apk/release/
-./gradlew :androidApp:testDebugUnitTest   # renders every screen and the widget to androidApp/build/screenshots/ (Robolectric)
+./gradlew :androidApp:assembleRelease     # both APKs, in androidApp/build/outputs/apk/{full,bank}/release/
+./gradlew :androidApp:testFullDebugUnitTest :androidApp:testBankDebugUnitTest   # blocking, migration, and every screen and the widget rendered to androidApp/build/screenshots/ (Robolectric)
 ```
 
 ### Signing and updates
@@ -160,7 +186,9 @@ shared/src/commonMain/kotlin/app/unscroll/
   ui/          Compose Multiplatform screens and navigation
 shared/src/androidMain/   Database factory
 androidApp/src/main/kotlin/app/unscroll/android/
-  GuardService.kt           Accessibility service: foreground app, blocking, Shorts, strict guard, capture button
+  AppGate.kt                What happens when an app opens: allow, block or pause
+  GuardService.kt           Accessibility service: feeds AppGate, plus Shorts, strict guard, capture button
+  AppWatchService.kt        Feeds AppGate from usage events when the accessibility service is off or left out
   BlockActivity.kt          Block, pause and "why are you opening this?" screens
   GoalWidget.kt             Home screen widget (layouts are in res/layout/widget_*.xml)
   AndroidUsageProvider.kt   Screen time from UsageStatsManager events
@@ -171,6 +199,8 @@ androidApp/src/main/kotlin/app/unscroll/android/
 
 Stack: Kotlin 2.2, Compose Multiplatform 1.9, Material 3, Room 2.8 (KMP, bundled SQLite), kotlinx-datetime, WorkManager. minSdk 26 (Android 8), targetSdk 36.
 
+The `full` and `bank` flavors differ only in the manifest: `androidApp/src/bank` removes the accessibility service.
+
 ## Not yet verified
 
 Everything here builds and passes its unit tests, but these parts need a real phone to confirm:
@@ -180,7 +210,7 @@ Everything here builds and passes its unit tests, but these parts need a real ph
 - The strict-mode guard on your phone's Settings app, which differs by manufacturer.
 - Background reliability (session completion, daily scoring, reminders) under aggressive battery savers.
 - The widget on your phone's own home screen app. It was tried on Android 16's standard one, and others size widgets differently.
-- Dialogs (such as the reward picker), which the screenshot test cannot render: Compose dialogs never settle under Robolectric. Every other screen is rendered by `:androidApp:testDebugUnitTest`.
+- Dialogs (such as the reward picker), which the screenshot test cannot render: Compose dialogs never settle under Robolectric. Every other screen is rendered by `:androidApp:testFullDebugUnitTest`.
 
 If something misbehaves, the most likely fixes are: allow restricted settings (Android 13+), turn off battery optimisation, or update a Shorts rule with the capture tool.
 
@@ -190,10 +220,10 @@ Icons: Material Icons, round style (Apache License 2.0). Inspired by the general
 
 ### Publishing a release
 
-Pushing a version tag builds a signed APK on GitHub Actions and publishes it as a release; the download link above then points at it.
+Pushing a version tag builds a signed APK on GitHub Actions and publishes it as a release; the download links above then point at it.
 
 ```bash
-git tag v0.1.2 && git push origin v0.1.2
+git tag v0.1.3 && git push origin v0.1.3
 ```
 
 Bump `versionCode` and `versionName` in `androidApp/build.gradle.kts` first. CI signs with the `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` repository secrets (the keystore, base64-encoded, and its password; key alias `unscroll`).

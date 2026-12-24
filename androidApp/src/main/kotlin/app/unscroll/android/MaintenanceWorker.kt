@@ -9,6 +9,7 @@ class MaintenanceWorker(context: Context, params: WorkerParameters) : CoroutineW
     override suspend fun doWork(): Result {
         val app = UnscrollApplication.from(applicationContext)
         val graph = app.graph
+        runCatching { app.bridge.refreshPermissions() } // Also restarts the app watcher if Android stopped it.
         runCatching { graph.sessions.completeDue() }
         runCatching { graph.evaluation.catchUp() }
         runCatching { GoalWidget.update(app) }

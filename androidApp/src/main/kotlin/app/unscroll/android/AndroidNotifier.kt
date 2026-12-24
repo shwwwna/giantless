@@ -35,6 +35,10 @@ class AndroidNotifier(private val context: Context) : Notifier {
                 NotificationChannel(CH_JAR, "Honor jar", NotificationManager.IMPORTANCE_DEFAULT).apply {
                     description = "Reminders to pay what's in your jar"
                 },
+                NotificationChannel(CH_WATCH, "Blocking is on", NotificationManager.IMPORTANCE_LOW).apply {
+                    description = "Shown while Giantless blocks apps without the accessibility service"
+                    setShowBadge(false)
+                },
             ),
         )
     }
@@ -119,6 +123,7 @@ class AndroidNotifier(private val context: Context) : Notifier {
         const val CH_SESSION = "session"
         const val CH_PROGRESS = "progress"
         const val CH_JAR = "jar"
+        const val CH_WATCH = "watch"
         private const val ID_SESSION = 1
         private const val ID_SESSION_RESULT = 2
         private const val ID_GOAL = 3

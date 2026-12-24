@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
-class UnscrollApplication : Application() {
+open class UnscrollApplication : Application() {
     lateinit var bridge: AndroidPlatformBridge
         private set
     lateinit var graph: AppGraph

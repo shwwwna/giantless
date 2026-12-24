@@ -15,8 +15,13 @@ data class PermissionState(
     val notifications: Boolean = false,
     val batteryUnrestricted: Boolean = false,
     val deviceAdmin: Boolean = false,
+    /** "Display over other apps": enough to block apps without the accessibility service. */
+    val overlay: Boolean = false,
+    /** False in the bank-friendly build, which has no accessibility service. */
+    val accessibilityOffered: Boolean = true,
 ) {
-    val essentialsGranted: Boolean get() = usageAccess && accessibility
+    val canBlock: Boolean get() = accessibility || overlay
+    val essentialsGranted: Boolean get() = usageAccess && canBlock
 }
 
 /** Everything the shared code needs from the operating system. */
@@ -30,6 +35,7 @@ interface PlatformBridge {
     fun refreshPermissions()
     fun openUsageAccessSettings()
     fun openAccessibilitySettings()
+    fun openOverlaySettings()
     fun openAppInfo()
     fun requestNotificationPermission()
     fun requestIgnoreBatteryOptimizations()

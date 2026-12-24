@@ -2,7 +2,6 @@ package app.unscroll.android
 
 import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
-import android.app.KeyguardManager
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -13,9 +12,7 @@ import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
-import android.os.PowerManager
 import android.os.SystemClock
-import android.telecom.TelecomManager
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
@@ -27,10 +24,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import app.unscroll.ExternalDestination
-import app.unscroll.core.MINUTE_MS
-import app.unscroll.core.today
 import app.unscroll.data.Counters
-import app.unscroll.domain.block.BlockDecision
 import app.unscroll.domain.shorts.NodeInfo
 import app.unscroll.domain.shorts.ShortsMatchKind
 import app.unscroll.domain.shorts.ShortsMatcher
@@ -41,11 +35,8 @@ import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.datetime.LocalDate
 
 /**
  * The blocker. Watches which app is in front, shows the block screen when the rules say so,
@@ -58,12 +49,8 @@ class GuardService : AccessibilityService() {
     private val main = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, _ -> })
 
-    private var foreground: String? = null
-    private var nextCheckAt = Long.MAX_VALUE
-    private var evaluateJob: Job? = null
-    private var recheckJob: Job? = null
-    private var lastBlockPkg: String? = null
-    private var lastBlockAt = 0L
+    private lateinit var gate: AppGate
+    private val foreground get() = gate.foreground
 
     private var shortsCheckPosted = false
     private var lastShortsActionAt = 0L
@@ -71,34 +58,20 @@ class GuardService : AccessibilityService() {
     private var lastShortsToastAt = 0L
     private var guardCheckPosted = false
 
-    private var lastChoresAt = 0L
-    private var lastCatchUpDay: LocalDate? = null
-
     private var overlay: View? = null
     private val activityCache = HashMap<String, Boolean>()
-    private lateinit var homeApps: Set<String>
-    private lateinit var neverBlock: Set<String>
 
     private val screenOff = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            foreground?.let { graph.blocker.pauses.left(it, SystemClock.elapsedRealtime()) }
-        }
+        override fun onReceive(context: Context?, intent: Intent?) = gate.onScreenOff()
     }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        gate = AppGate(this, graph, scope) { performGlobalAction(GLOBAL_ACTION_HOME) }
         ContextCompat.registerReceiver(this, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
-        homeApps = runCatching { findHomeApps() }.getOrDefault(emptySet())
-        neverBlock = runCatching { buildNeverBlock() }.getOrDefault(emptySet())
         runCatching { app.bridge.refreshPermissions() }
         scope.launch { graph.capture.armed.collect { updateOverlay() } }
-        // Rules changed (e.g. a schedule was edited): judge the app in front again.
-        scope.launch {
-            graph.blocker.snapshot.collect {
-                val pkg = foreground
-                if (pkg != null && pkg != packageName) evaluate(pkg)
-            }
-        }
+        gate.followRules()
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
@@ -153,101 +126,17 @@ class GuardService : AccessibilityService() {
     }
 
     private fun onForeground(pkg: String) {
-        // Before the check below: unlocking to the home screen isn't a change of app, but time has passed.
-        if (pkg in homeApps) GoalWidget.refresh(this)
-        if (pkg == foreground) return
-        val now = SystemClock.elapsedRealtime()
-        foreground?.let { graph.blocker.pauses.left(it, now) }
-        graph.blocker.pauses.entered(pkg, now)
-        foreground = pkg
-        recheckJob?.cancel()
-        nextCheckAt = Long.MAX_VALUE
+        if (!gate.onForeground(pkg)) return
         shortsStrikes = 0
         updateOverlay()
-        if (pkg == packageName) return
-        chores()
-        evaluate(pkg)
-    }
-
-    private fun evaluate(pkg: String) {
-        if (pkg in neverBlock) return
-        evaluateJob?.cancel()
-        evaluateJob = scope.launch {
-            val decision = runCatching { graph.blocker.decide(pkg) }.getOrNull() ?: return@launch
-            if (foreground != pkg) return@launch
-            when (decision) {
-                is BlockDecision.Allow -> decision.recheckAt?.let { scheduleRecheck(pkg, it) }
-                is BlockDecision.Block -> showBlock(BlockRequest.of(pkg, decision))
-                is BlockDecision.AskIntention -> showBlock(BlockRequest.of(pkg, decision))
-                is BlockDecision.Pause -> showBlock(BlockRequest.of(pkg, decision))
-            }
-        }
-    }
-
-    private fun scheduleRecheck(pkg: String, at: Long) {
-        nextCheckAt = at
-        recheckJob?.cancel()
-        recheckJob = scope.launch {
-            delay((at - graph.clock.nowMillis()).coerceAtLeast(0) + 500)
-            if (foreground == pkg) evaluate(pkg)
-        }
-    }
-
-    private fun showBlock(request: BlockRequest) {
-        val now = SystemClock.elapsedRealtime()
-        if (request.packageName == lastBlockPkg && now - lastBlockAt < 1_500) return
-        lastBlockPkg = request.packageName
-        lastBlockAt = now
-        try {
-            startActivity(request.toIntent(this))
-        } catch (_: Exception) {
-            performGlobalAction(GLOBAL_ACTION_HOME)
-        }
-        graph.launch { graph.repo.incrementCounter(Counters.BLOCKS_SHOWN) }
-    }
-
-    /** Cheap periodic work while the phone is in use: goal heads-up and scoring after midnight. */
-    private fun chores() {
-        val now = SystemClock.elapsedRealtime()
-        if (now - lastChoresAt < 3 * MINUTE_MS) return
-        lastChoresAt = now
-        val today = graph.clock.today()
-        val newDay = today != lastCatchUpDay
-        lastCatchUpDay = today
-        graph.launch {
-            if (newDay) graph.evaluation.catchUp()
-            graph.evaluation.checkGoalWarning()
-        }
-    }
-
-    private fun findHomeApps(): Set<String> {
-        val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-        return packageManager.queryIntentActivities(home, 0).map { it.activityInfo.packageName }.toSet()
-    }
-
-    private fun buildNeverBlock(): Set<String> {
-        val dialer = runCatching { getSystemService(TelecomManager::class.java)?.defaultDialerPackage }.getOrNull()
-        return homeApps + listOfNotNull(dialer) + EMERGENCY_AND_SYSTEM + packageName
     }
 
     // ------------------------------------------------------------------ content: missed rechecks, Shorts, strict guard
 
     private fun onContent(pkg: String) {
-        if (pkg == foreground && graph.blocker.pauses.isAway(pkg)) backAfterScreenOff(pkg)
-        if (pkg == foreground && graph.clock.nowMillis() >= nextCheckAt) {
-            nextCheckAt = Long.MAX_VALUE
-            evaluate(pkg)
-        }
+        gate.onActivity(pkg)
         if (pkg in graph.blocker.watchedShortsPackages()) scheduleShortsCheck(pkg)
         if (pkg in GUARD_PACKAGES && graph.blocker.strictGuardActive()) scheduleGuardCheck(pkg)
-    }
-
-    /** The app was in front when the screen went off, so no change of app is reported when it comes back. */
-    private fun backAfterScreenOff(pkg: String) {
-        if (getSystemService(PowerManager::class.java)?.isInteractive == false) return
-        if (getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true) return
-        graph.blocker.pauses.entered(pkg, SystemClock.elapsedRealtime())
-        evaluate(pkg)
     }
 
     private fun scheduleShortsCheck(pkg: String) {
@@ -323,8 +212,7 @@ class GuardService : AccessibilityService() {
         }
         if (!mentionsUs) return
         performGlobalAction(GLOBAL_ACTION_BACK)
-        lastBlockPkg = null
-        showBlock(BlockRequest.guard(pkg, graph.blocker.strictUntil()))
+        gate.showBlock(BlockRequest.guard(pkg, graph.blocker.strictUntil()), again = true)
     }
 
     // ------------------------------------------------------------------ capture tool
@@ -465,18 +353,6 @@ class GuardService : AccessibilityService() {
             "com.android.packageinstaller",
             "com.miui.packageinstaller",
             "com.miui.securitycenter",
-        )
-
-        /** Never blocked, whatever the rules say: system UI and emergency calling. */
-        val EMERGENCY_AND_SYSTEM = setOf(
-            "com.android.systemui",
-            "com.android.phone",
-            "com.android.server.telecom",
-            "com.android.emergency",
-            "com.google.android.dialer",
-            "com.android.dialer",
-            "com.samsung.android.dialer",
-            "com.google.android.apps.safetyhub",
         )
     }
 }

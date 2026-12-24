@@ -216,8 +216,11 @@ internal fun FocusRoute(graph: AppGraph, nav: NavController, locked: LockedNotic
     val zone = graph.clock.zone()
     val now = today.now
     val platform = graph.platform
-    val shortsSummary = remember(settings) {
-        if (!settings.shortsEnabled) "Off"
+    val perms by platform.permissions.collectAsState()
+    val shortsSummary = remember(settings, perms) {
+        if (!perms.accessibilityOffered) null
+        else if (!settings.shortsEnabled) "Off"
+        else if (!perms.accessibility) "Off. Needs the accessibility service."
         else {
             val on = ShortsToggles.filter { settings.shortsTargetEnabled(it) && platform.isInstalled(it.packageName) }
             if (on.isEmpty()) "On. None of the supported apps are installed." else "Blocking in " + on.joinToString(", ") { it.title.substringBefore(' ') }
@@ -526,6 +529,7 @@ internal fun SettingsRoute(graph: AppGraph, nav: NavController, locked: LockedNo
             update = { f -> graph.launch { graph.repo.updateSettings(f) } },
             openUsageAccess = platform::openUsageAccessSettings,
             openAccessibility = platform::openAccessibilitySettings,
+            openOverlay = platform::openOverlaySettings,
             openAppInfo = platform::openAppInfo,
             requestNotifications = platform::requestNotificationPermission,
             requestBattery = platform::requestIgnoreBatteryOptimizations,

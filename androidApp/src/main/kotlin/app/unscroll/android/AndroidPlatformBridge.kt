@@ -49,14 +49,20 @@ class AndroidPlatformBridge(private val app: Application) : PlatformBridge {
     private val icons = LruCache<String, ImageBitmap>(80)
     private val labels = HashMap<String, String>()
 
+    /** The bank-friendly build leaves the accessibility service out completely. */
+    private val guardIncluded = runCatching { pm.getServiceInfo(ComponentName(app, GuardService::class.java), 0) }.isSuccess
+
     override fun refreshPermissions() {
         _permissions.value = PermissionState(
             usageAccess = hasUsageAccess(),
             accessibility = isGuardEnabled(),
+            overlay = Settings.canDrawOverlays(app),
+            accessibilityOffered = guardIncluded,
             notifications = NotificationManagerCompat.from(app).areNotificationsEnabled(),
             batteryUnrestricted = app.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(ownPackageName) == true,
             deviceAdmin = app.getSystemService(DevicePolicyManager::class.java)?.isAdminActive(AdminReceiver.component(app)) == true,
         )
+        AppWatchService.sync(app, _permissions.value)
     }
 
     private fun hasUsageAccess(): Boolean {
@@ -103,6 +109,10 @@ class AndroidPlatformBridge(private val app: Application) : PlatformBridge {
             if (start(details)) return
         }
         start(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+    }
+
+    override fun openOverlaySettings() {
+        start(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, packageUri())) || start(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
     }
 
     override fun openAppInfo() {

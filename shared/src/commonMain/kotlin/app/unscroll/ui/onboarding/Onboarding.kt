@@ -66,6 +66,7 @@ import app.unscroll.core.plusDays
 import app.unscroll.core.today
 import app.unscroll.core.weekStart
 import app.unscroll.domain.shorts.ShortsTarget
+import app.unscroll.platform.PermissionState
 import app.unscroll.ui.apps.KnownDistractingApps
 import app.unscroll.ui.apps.PickerApp
 import app.unscroll.ui.apps.loadPickerApps
@@ -99,8 +100,10 @@ fun OnboardingRoute(graph: AppGraph) {
     val resume = rememberResumeKey()
     LaunchedEffect(resume) { platform.refreshPermissions() }
 
+    // The bank-friendly build can't see inside apps, so it has no Shorts and Reels step.
+    val steps = remember(perms.accessibilityOffered) { Step.entries.filter { it != Step.SHORTS || perms.accessibilityOffered } }
     var stepIndex by rememberSaveable { mutableIntStateOf(0) }
-    val step = Step.entries[stepIndex]
+    val step = steps[stepIndex]
     var goal by rememberSaveable { mutableIntStateOf(120) }
     var goalTouched by rememberSaveable { mutableStateOf(false) }
     var avgMs by remember { mutableStateOf<Long?>(null) }
@@ -134,7 +137,7 @@ fun OnboardingRoute(graph: AppGraph) {
     val installedTargets = remember(apps) { ShortsToggles.filter { platform.isInstalled(it.packageName) } }
     val installedTikTok = remember(apps) { TikTokPackages.filter { platform.isInstalled(it) } }
 
-    fun next() { if (stepIndex < Step.entries.size - 1) stepIndex++ }
+    fun next() { if (stepIndex < steps.size - 1) stepIndex++ }
     fun back() { if (stepIndex > 0) stepIndex-- }
 
     fun finish() {
@@ -145,7 +148,7 @@ fun OnboardingRoute(graph: AppGraph) {
         graph.launch {
             val repo = graph.repo
             repo.setDistracting(chosen.associateWith { labels[it] ?: platform.appLabel(it) })
-            installedTikTok.forEach { pkg -> repo.updateAppRule(pkg, platform.appLabel(pkg)) { it.copy(alwaysBlocked = tiktokBlock) } }
+            if (Step.SHORTS in steps) installedTikTok.forEach { pkg -> repo.updateAppRule(pkg, platform.appLabel(pkg)) { it.copy(alwaysBlocked = tiktokBlock) } }
             val today = graph.clock.today()
             repo.updateProfile { it.copy(lastEvaluatedDate = today.toString(), lastTierWeekStart = today.weekStart().toString()) }
             repo.updateSettings {
@@ -169,7 +172,7 @@ fun OnboardingRoute(graph: AppGraph) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().navigationBarsPadding()) {
         if (step != Step.WELCOME) {
             LinearProgressIndicator(
-                progress = { stepIndex.toFloat() / (Step.entries.size - 1) },
+                progress = { stepIndex.toFloat() / (steps.size - 1) },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = Gaps.screen, vertical = Gaps.s),
             )
         }
@@ -197,7 +200,7 @@ fun OnboardingRoute(graph: AppGraph) {
                             tiktokBlock = tiktokBlock,
                             onTikTok = { tiktokBlock = it },
                         )
-                        Step.BLOCKING -> BlockingStep(perms.accessibility, platform.sdkInt, platform::openAppInfo)
+                        Step.BLOCKING -> BlockingStep(perms, platform.sdkInt, platform::openAppInfo, platform::openOverlaySettings)
                         Step.RELIABILITY -> ReliabilityStep(
                             notifications = perms.notifications,
                             battery = perms.batteryUnrestricted,
@@ -210,7 +213,12 @@ fun OnboardingRoute(graph: AppGraph) {
                         Step.DONE -> DoneStep(
                             goal = goal,
                             appCount = selected.orEmpty().size,
-                            shortsOn = shortsOn,
+                            shortsText = when {
+                                !perms.accessibilityOffered -> null
+                                !shortsOn -> "Allowed"
+                                perms.accessibility -> "Blocked"
+                                else -> "Needs accessibility"
+                            },
                             stakeText = if (stakeOn) "${formatMoney(stakeCents, "$")} per missed day" else null,
                             essentialsMissing = !perms.essentialsGranted,
                         )
@@ -231,10 +239,10 @@ fun OnboardingRoute(graph: AppGraph) {
                     Spacer(Modifier.width(Gaps.s))
                     Button(onClick = platform::openUsageAccessSettings) { Text("Grant access") }
                 }
-                Step.BLOCKING -> if (perms.accessibility) Button(onClick = ::next) { Text("Continue") } else {
+                Step.BLOCKING -> if (perms.canBlock) Button(onClick = ::next) { Text("Continue") } else {
                     TextButton(onClick = ::next) { Text("Skip") }
                     Spacer(Modifier.width(Gaps.s))
-                    Button(onClick = platform::openAccessibilitySettings) { Text("Open settings") }
+                    Button(onClick = if (perms.accessibilityOffered) platform::openAccessibilitySettings else platform::openOverlaySettings) { Text("Open settings") }
                 }
                 Step.WELCOME -> Button(onClick = ::next) { Text("Get started") }
                 Step.APPS -> Button(onClick = ::next) { Text("Continue (${selected.orEmpty().size})") }
@@ -463,17 +471,32 @@ private fun ShortsStep(
 }
 
 @Composable
-private fun BlockingStep(granted: Boolean, sdkInt: Int, openAppInfo: () -> Unit) {
+fun BlockingStep(perms: PermissionState, sdkInt: Int, openAppInfo: () -> Unit, openOverlay: () -> Unit) {
     StepHeader(
         AppIcons.Shield,
         "Turn on blocking",
-        "Giantless uses Android's accessibility service to see which app is open and to back out of Shorts and Reels. It only acts on apps you block, and sends nothing anywhere.",
+        if (!perms.accessibilityOffered) "Giantless checks which app is open and shows a block or pause screen over the ones you choose. It can't see what's inside your apps, and sends nothing anywhere."
+        else "Giantless uses Android's accessibility service to see which app is open and to back out of Shorts and Reels. It only acts on apps you block, and sends nothing anywhere.",
     )
-    if (granted) {
+    if (perms.canBlock) {
         Granted("Blocking is on")
         return
     }
-    Numbered(listOf("Tap Open settings.", "Open Installed apps (or Downloaded apps) and pick Giantless.", "Turn it on and confirm.", "Come back here."))
+    if (perms.accessibilityOffered) {
+        Numbered(listOf("Tap Open settings.", "Open Installed apps (or Downloaded apps) and pick Giantless.", "Turn it on and confirm.", "Come back here."))
+        UCard {
+            Column(verticalArrangement = Arrangement.spacedBy(Gaps.s)) {
+                Text("Use banking apps?", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    "Many of them won't open while an accessibility service is on. \"Display over other apps\" blocks and pauses apps without it, but can't block Shorts and Reels or protect strict mode.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                FilledTonalButton(onClick = openOverlay) { Text("Use this instead") }
+            }
+        }
+    } else {
+        Numbered(listOf("Tap Open settings.", "Pick Giantless if you see a list of apps.", "Turn on \"Allow display over other apps\".", "Come back here."))
+    }
     if (sdkInt >= 33) {
         Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = MaterialTheme.shapes.large) {
             Column(Modifier.padding(Gaps.l), verticalArrangement = Arrangement.spacedBy(Gaps.s)) {
@@ -558,12 +581,12 @@ private fun JarStep(
 }
 
 @Composable
-private fun DoneStep(goal: Int, appCount: Int, shortsOn: Boolean, stakeText: String?, essentialsMissing: Boolean) {
+private fun DoneStep(goal: Int, appCount: Int, shortsText: String?, stakeText: String?, essentialsMissing: Boolean) {
     StepHeader(AppIcons.Celebration, "You're all set", "Here's your plan.")
     UCard {
         Summary(AppIcons.Timer, "Daily goal", formatMinutes(goal))
         Summary(AppIcons.Apps, "Distracting apps", "$appCount")
-        Summary(AppIcons.Video, "Shorts & Reels", if (shortsOn) "Blocked" else "Allowed")
+        if (shortsText != null) Summary(AppIcons.Video, "Shorts & Reels", shortsText)
         Summary(AppIcons.Savings, "Honor jar", stakeText ?: "Off")
     }
     Text(
@@ -573,7 +596,7 @@ private fun DoneStep(goal: Int, appCount: Int, shortsOn: Boolean, stakeText: Str
     if (essentialsMissing) {
         Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = MaterialTheme.shapes.large) {
             Text(
-                "Blocking stays off until usage access and the accessibility service are on. You can turn them on later from Settings.",
+                "Blocking stays off until usage access and one of the blocking permissions are on. You can turn them on later from Settings.",
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(Gaps.l),
             )

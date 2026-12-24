@@ -1,5 +1,12 @@
 package app.unscroll.android
 
+import app.unscroll.ui.onboarding.BlockingStep
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Modifier
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Arrangement
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -315,6 +322,30 @@ class ScreenshotTest {
             { now },
             BlockActions(),
         )
+    }
+
+    @Test fun settingsBankFriendly() = shot("24-settings-bank") {
+        SettingsScreen(
+            SettingsState(
+                settings = SettingsEntity(onboardingDone = true),
+                permissions = PermissionState(usageAccess = true, overlay = true, accessibilityOffered = false),
+                versionName = "0.1.3-bank",
+            ),
+            SettingsActions(),
+        )
+    }
+
+    @Test fun settingsWithoutAccessibility() = shot("25-settings-overlay") {
+        SettingsScreen(SettingsState(SettingsEntity(onboardingDone = true), PermissionState(usageAccess = true, overlay = true)), SettingsActions())
+    }
+
+    @Test fun setupBlocking() = shot("26-setup-blocking") { SetupStep(PermissionState(usageAccess = true)) }
+
+    @Test fun setupBlockingBankFriendly() = shot("27-setup-blocking-bank") { SetupStep(PermissionState(usageAccess = true, accessibilityOffered = false)) }
+
+    @Composable
+    private fun SetupStep(permissions: PermissionState) = Surface(Modifier.fillMaxSize()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { BlockingStep(permissions, 36, {}, {}) }
     }
 
     /** Follows the test's clock, so the countdown really counts down. */

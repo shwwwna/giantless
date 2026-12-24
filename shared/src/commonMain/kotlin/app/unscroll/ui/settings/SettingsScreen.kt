@@ -74,6 +74,7 @@ data class SettingsActions(
     val update: ((SettingsEntity) -> SettingsEntity) -> Unit = {},
     val openUsageAccess: () -> Unit = {},
     val openAccessibility: () -> Unit = {},
+    val openOverlay: () -> Unit = {},
     val openAppInfo: () -> Unit = {},
     val requestNotifications: () -> Unit = {},
     val requestBattery: () -> Unit = {},
@@ -106,8 +107,25 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) {
             UCard {
                 PermissionRow("Usage access", "Measures your screen time", state.permissions.usageAccess, actions.openUsageAccess)
                 HorizontalDivider(Modifier.padding(vertical = Gaps.xs))
-                PermissionRow("Accessibility service", "Blocks apps, Shorts and Reels", state.permissions.accessibility, actions.openAccessibility)
-                if (!state.permissions.accessibility && state.sdkInt >= 33) {
+                val p = state.permissions
+                if (p.accessibilityOffered) {
+                    PermissionRow(
+                        "Accessibility service",
+                        "Blocks apps, Shorts and Reels. Many banking apps won't open while it's on.",
+                        p.accessibility,
+                        actions.openAccessibility,
+                        optional = p.overlay,
+                    )
+                    HorizontalDivider(Modifier.padding(vertical = Gaps.xs))
+                }
+                PermissionRow(
+                    "Display over other apps",
+                    if (p.accessibilityOffered) "Blocks and pauses apps when the accessibility service is off, so banking apps keep working" else "Shows the block and pause screens",
+                    p.overlay,
+                    actions.openOverlay,
+                    optional = p.accessibility,
+                )
+                if (!p.canBlock && state.sdkInt >= 33) {
                     Text(
                         "If Android says the setting is restricted: $ALLOW_RESTRICTED_SETTINGS_STEPS",
                         style = MaterialTheme.typography.bodySmall,
@@ -162,7 +180,9 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) {
             UCard(contentPadding = PaddingValues(vertical = Gaps.s)) {
                 ValueRow("Distracting apps", "${state.distractingCount}", "Blocked by focus sessions and schedules") { if (locked) actions.showLocked() else actions.editDistracting() }
                 ValueRow("Not counted toward goal", "${state.excludedCount}", "e.g. maps, music or work apps", actions.editExcluded)
-                ValueRow("Shorts & Reels", if (s.shortsEnabled) "On" else "Off", null, actions.openShorts)
+                if (state.permissions.accessibilityOffered) {
+                    ValueRow("Shorts & Reels", if (s.shortsEnabled && state.permissions.accessibility) "On" else "Off", null, actions.openShorts)
+                }
             }
 
             SectionHeader("Pause screen")
@@ -172,11 +192,11 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) {
                 }
             }
 
-            SectionHeader("Strict mode")
-            UCard {
+            if (state.permissions.accessibilityOffered) SectionHeader("Strict mode")
+            if (state.permissions.accessibilityOffered) UCard {
                 SwitchRow(
                     "Protect strict mode",
-                    "While a strict session or schedule runs, Giantless closes Android's settings pages for Giantless so it can't be force-stopped, switched off or uninstalled.",
+                    (if (state.permissions.accessibility) "" else "Needs the accessibility service. ") + "While a strict session or schedule runs, Giantless closes Android's settings pages for Giantless so it can't be force-stopped, switched off or uninstalled.",
                     s.strictGuard,
                 ) { v -> if (!v && locked) actions.showLocked() else actions.update { it.copy(strictGuard = v) } }
             }
@@ -284,9 +304,9 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) {
 }
 
 @Composable
-private fun PermissionRow(title: String, subtitle: String, granted: Boolean, onFix: () -> Unit) {
+private fun PermissionRow(title: String, subtitle: String, granted: Boolean, onFix: () -> Unit, optional: Boolean = false) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        StatusIcon(granted, optional = false)
+        StatusIcon(granted, optional)
         Spacer(Modifier.width(Gaps.m))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
