@@ -4,7 +4,7 @@ A personal, free screen-time app for Android. It blocks distracting apps, backs 
 
 No account, no ads, no tracking. The app has no internet permission, so your data cannot leave the phone.
 
-> **Status:** v0.1.3. It builds and its logic is covered by unit tests. Setup, the Today screen and the widget have been tried on an Android 16 emulator, but it has **not been run on a real phone**. Expect rough edges on first install. See [Not yet verified](#not-yet-verified).
+> **Status:** v0.1.3. It builds and its logic is covered by unit tests. Setup, the Today screen and the widget have been tried on an Android 16 emulator, and updating, blocking and pausing on an Android 14 one, but it has **not been run on a real phone**. Expect rough edges on first install. See [Not yet verified](#not-yet-verified).
 
 **Pick one download:**
 
@@ -205,7 +205,8 @@ The `full` and `bank` flavors differ only in the manifest: `androidApp/src/bank`
 
 Everything here builds and passes its unit tests, but these parts need a real phone to confirm:
 - Foreground-app detection and the block screen on your Android version and phone brand.
-- The pause screen: that it appears before the app can be used, and that **Open** returns you to the exact message or post you tapped.
+- Whether your bank accepts the bank-friendly version. Banks don't publish what they check.
+- The pause screen: that it appears before the app can be used, and that **Open** returns you to the exact message or post you tapped, not just to the app.
 - The Shorts and Reels rules against the current versions of YouTube, Instagram, Facebook and Snapchat.
 - The strict-mode guard on your phone's Settings app, which differs by manufacturer.
 - Background reliability (session completion, daily scoring, reminders) under aggressive battery savers.
