@@ -285,13 +285,16 @@ class Blocker(
     val pauses = PausePasses()
 
     private val usageMutex = Mutex()
-    private var cached: Pair<Long, UsageSummary>? = null
+    private class CachedUsage(val at: Long, val date: LocalDate, val summary: UsageSummary)
+    private var cached: CachedUsage? = null
 
     suspend fun todaySummary(maxAgeMs: Long = 5_000): UsageSummary = usageMutex.withLock {
         val now = clock.nowMillis()
-        cached?.let { (at, s) -> if (now - at < maxAgeMs) return@withLock s }
-        val fresh = usage.usageForDay(clock.today())
-        cached = now to fresh
+        val today = clock.today()
+        // The date matters: just after midnight, yesterday's usage would keep an app blocked for the whole new day.
+        cached?.let { if (it.date == today && now - it.at in 0 until maxAgeMs) return@withLock it.summary }
+        val fresh = usage.usageForDay(today)
+        cached = CachedUsage(now, today, fresh)
         fresh
     }
 

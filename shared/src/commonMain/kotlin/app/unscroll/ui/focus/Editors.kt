@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.unscroll.AppGraph
 import app.unscroll.core.formatMinutes
+import app.unscroll.core.plural
 import app.unscroll.data.AppRuleEntity
 import app.unscroll.data.ScheduleEntity
 import app.unscroll.data.csvToSet
@@ -117,7 +118,7 @@ fun ScheduleEditorRoute(graph: AppGraph, id: Long, onDone: () -> Unit) {
                 SwitchRow("Block my distracting apps", "Turn off to choose specific apps", useDistracting) { useDistracting = it }
                 if (!useDistracting) {
                     OutlinedButton(onClick = { picking = true }, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (custom.isEmpty()) "Choose apps" else "${custom.size} apps chosen")
+                        Text(if (custom.isEmpty()) "Choose apps" else "${plural(custom.size, "app")} chosen")
                     }
                 }
                 HorizontalDivider(Modifier.padding(vertical = Gaps.s))
@@ -255,7 +256,7 @@ fun limitSummary(r: AppRuleEntity): String = buildList {
     r.pauseSeconds?.let { add("$it sec pause") }
     r.dailyLimitMinutes?.let { add("${formatMinutes(it)} a day") }
     if (r.opensPerDay != null || r.minutesPerOpen != null) {
-        val opens = r.opensPerDay?.let { "$it opens" } ?: "Unlimited opens"
+        val opens = r.opensPerDay?.let { plural(it, "open") } ?: "Unlimited opens"
         add("$opens × ${formatMinutes(r.minutesPerOpen ?: 10)}")
     }
 }.joinToString(" · ")

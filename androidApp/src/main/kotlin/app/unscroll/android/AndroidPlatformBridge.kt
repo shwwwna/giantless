@@ -26,12 +26,15 @@ import androidx.core.graphics.drawable.toBitmap
 import app.unscroll.platform.InstalledApp
 import app.unscroll.platform.PermissionState
 import app.unscroll.platform.PlatformBridge
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 
 class AndroidPlatformBridge(private val app: Application) : PlatformBridge {
     private val pm: PackageManager = app.packageManager
@@ -44,6 +47,10 @@ class AndroidPlatformBridge(private val app: Application) : PlatformBridge {
 
     /** Set by the visible activity so runtime permissions can be requested. */
     var notificationPermissionRequester: (() -> Unit)? = null
+
+    /** Set by the visible activity: opens Android's file picker. The choice comes back through [onFilePicked]. */
+    var filePicker: ((Array<String>) -> Unit)? = null
+    private var pendingPick: CompletableDeferred<Uri?>? = null
 
     private val prefs = app.getSharedPreferences("platform", 0)
     private val icons = LruCache<String, ImageBitmap>(80)
@@ -203,5 +210,43 @@ class AndroidPlatformBridge(private val app: Application) : PlatformBridge {
             .putExtra(Intent.EXTRA_SUBJECT, fileName)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         start(Intent.createChooser(send, "Export Giantless data"))
+    }
+
+    override suspend fun pickTextFile(): String? {
+        val uri = withContext(Dispatchers.Main) {
+            val open = filePicker ?: return@withContext null
+            pendingPick?.complete(null)
+            val pick = CompletableDeferred<Uri?>().also { pendingPick = it }
+            // Many file managers don't know .json files, so allow anything that could be one.
+            open(arrayOf("application/json", "text/*", "application/octet-stream"))
+            pick.await()
+        } ?: return null
+        return withContext(Dispatchers.IO) { readText(uri) }
+    }
+
+    /** [uri] is null if the user went back without choosing. */
+    fun onFilePicked(uri: Uri?) {
+        pendingPick?.complete(uri)
+        pendingPick = null
+    }
+
+    private fun readText(uri: Uri): String {
+        val input = app.contentResolver.openInputStream(uri) ?: throw IOException("Can't open $uri")
+        return input.use {
+            val out = ByteArrayOutputStream()
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val n = it.read(buffer)
+                if (n < 0) break
+                out.write(buffer, 0, n)
+                if (out.size() > MAX_FILE_BYTES) throw IOException("File is too large")
+            }
+            out.toString("UTF-8")
+        }
+    }
+
+    private companion object {
+        /** Far more than years of history take up; stops a wrongly chosen video from filling the memory. */
+        const val MAX_FILE_BYTES = 32 * 1024 * 1024
     }
 }

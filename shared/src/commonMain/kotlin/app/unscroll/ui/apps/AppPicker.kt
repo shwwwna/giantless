@@ -1,6 +1,7 @@
 package app.unscroll.ui.apps
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -30,6 +31,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.unscroll.AppGraph
@@ -98,6 +100,7 @@ fun AppMultiPicker(
             trailing = { app ->
                 Checkbox(checked = app.packageName in selected, onCheckedChange = null)
             },
+            isSelected = { it.packageName in selected },
             onClick = { app ->
                 selected = if (app.packageName in selected) selected - app.packageName else selected + app.packageName
             },
@@ -129,6 +132,8 @@ private fun AppList(
     onQuery: (String) -> Unit,
     modifier: Modifier,
     trailing: @Composable (PickerApp) -> Unit,
+    /** Set when several apps can be chosen, so screen readers say which ones are. */
+    isSelected: ((PickerApp) -> Boolean)? = null,
     onClick: (PickerApp) -> Unit,
 ) {
     Column(modifier.fillMaxSize()) {
@@ -152,7 +157,10 @@ private fun AppList(
         LazyColumn(contentPadding = PaddingValues(bottom = Gaps.xl)) {
             items(filtered, key = { it.packageName }) { app ->
                 Row(
-                    Modifier.fillMaxWidth().clickable { onClick(app) }.padding(horizontal = Gaps.screen, vertical = Gaps.s),
+                    Modifier.fillMaxWidth().then(
+                        if (isSelected == null) Modifier.clickable { onClick(app) }
+                        else Modifier.toggleable(isSelected(app), role = Role.Checkbox) { onClick(app) },
+                    ).padding(horizontal = Gaps.screen, vertical = Gaps.s),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     AppIcon(app.packageName, app.label, 40.dp)

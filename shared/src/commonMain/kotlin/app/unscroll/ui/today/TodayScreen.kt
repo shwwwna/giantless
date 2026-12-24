@@ -31,11 +31,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.unscroll.core.formatCountdown
 import app.unscroll.core.formatDuration
+import app.unscroll.core.plural
 import app.unscroll.domain.game.GameRules
 import app.unscroll.domain.game.Levels
 import app.unscroll.domain.game.Tier
@@ -168,11 +171,11 @@ private fun UsageHero(state: TodayState, onClick: () -> Unit) {
                 Text("of today's screen-time goal", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(Gaps.m))
                 Row(horizontalArrangement = Arrangement.spacedBy(Gaps.s)) {
-                    Pill("${state.pickups} pickups", MaterialTheme.colorScheme.secondary)
+                    Pill("${plural(state.pickups, "pickup")}", MaterialTheme.colorScheme.secondary)
                 }
                 if (state.shortsBlockedToday > 0) {
                     Spacer(Modifier.height(Gaps.xs))
-                    Pill("${state.shortsBlockedToday} shorts dodged", game.xp)
+                    Pill("${plural(state.shortsBlockedToday, "short")} dodged", game.xp)
                 }
             }
         }
@@ -211,7 +214,7 @@ private fun LevelCard(state: TodayState, onClick: () -> Unit) {
         ThinProgress(p.fraction, game.xp)
         Spacer(Modifier.height(Gaps.xs))
         Text(
-            "${p.intoLevel} / ${p.levelSize} XP to level ${p.level + 1} · next life in ${GameRules.DAYS_PER_LIFE - state.lifeProgress} goal days",
+            "${p.intoLevel} / ${p.levelSize} XP to level ${p.level + 1} · next life in ${plural(GameRules.DAYS_PER_LIFE - state.lifeProgress, "goal day")}",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -274,14 +277,14 @@ fun FocusSessionCard(state: TodayState, actions: TodayActions) {
                 Text("Strict mode", style = MaterialTheme.typography.bodyLarge)
                 Text("Can't be ended early. 1.5× XP.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Switch(checked = strict, onCheckedChange = { strict = it })
+            Switch(checked = strict, onCheckedChange = { strict = it }, modifier = Modifier.semantics { contentDescription = "Strict mode" })
         }
         Spacer(Modifier.height(Gaps.s))
         if (state.distractingCount == 0) {
             OutlinedButton(onClick = actions.pickDistracting, modifier = Modifier.fillMaxWidth()) { Text("Choose your distracting apps first") }
         } else {
             Button(onClick = { actions.startSession(minutes, strict) }, modifier = Modifier.fillMaxWidth()) {
-                Text("Block ${state.distractingCount} apps for ${minutes}m  ·  +${GameRules.sessionXp(minutes, strict)} XP")
+                Text("Block ${plural(state.distractingCount, "app")} for ${minutes}m  ·  +${GameRules.sessionXp(minutes, strict)} XP")
             }
         }
     }

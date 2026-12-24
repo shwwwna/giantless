@@ -30,6 +30,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.util.concurrent.TimeUnit
 
 /** Blocking without the accessibility service, from Android's usage events to the block screen. */
 @RunWith(RobolectricTestRunner::class)
@@ -80,6 +81,17 @@ class BankFriendlyTest {
         open("com.example.bank")
         assertNull(shown())
         open(insta)
+        assertEquals(insta, shown()?.packageName)
+    }
+
+    @Test fun blocksAgainWhenTheAppIsReopenedRightAway() {
+        setUp(blocked = true)
+        open(insta)
+        assertEquals(insta, shown()?.packageName)
+        open(context.packageName) // The block screen comes to the front, and the user closes it at once.
+        open(insta)
+        assertNull(shown())
+        shadowOf(Looper.getMainLooper()).idleFor(2_100, TimeUnit.MILLISECONDS)
         assertEquals(insta, shown()?.packageName)
     }
 

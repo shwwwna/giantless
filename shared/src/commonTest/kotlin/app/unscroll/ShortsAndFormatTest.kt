@@ -4,7 +4,6 @@ import app.unscroll.core.formatCountdown
 import app.unscroll.core.formatDuration
 import app.unscroll.core.formatMoney
 import app.unscroll.core.formatTimeOfDay
-import app.unscroll.core.parseMoneyToCents
 import app.unscroll.domain.shorts.NodeInfo
 import app.unscroll.domain.shorts.ShortsMatchKind
 import app.unscroll.domain.shorts.ShortsMatcher
@@ -48,8 +47,5 @@ class ShortsAndFormatTest {
         assertEquals("7:05 AM", formatTimeOfDay(7 * 60 + 5, false))
         assertEquals("12:00 PM", formatTimeOfDay(12 * 60, false))
         assertEquals("22:30", formatTimeOfDay(22 * 60 + 30, true))
-        assertEquals(550, parseMoneyToCents("5.5"))
-        assertEquals(500, parseMoneyToCents("5"))
-        assertNull(parseMoneyToCents("abc"))
     }
 }

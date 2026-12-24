@@ -30,7 +30,7 @@ class AndroidUsageProvider(private val context: Context, private val clock: AppC
         val events = ArrayList<UsageEvent>(2048)
         // Start a little early so an app already open at midnight is counted from midnight.
         val query = try {
-            usm.queryEvents(start - 2 * HOUR_MS, end)
+            usm.queryEvents(start - LOOK_BACK_MS, end)
         } catch (_: SecurityException) {
             return@withContext UsageSummary.EMPTY
         } ?: return@withContext UsageSummary.EMPTY
@@ -63,4 +63,9 @@ class AndroidUsageProvider(private val context: Context, private val clock: AppC
     }
 
     override fun defaultExcluded(): Set<String> = excluded
+
+    private companion object {
+        /** Long enough for a film or a game that was opened in the evening and is still on after midnight. */
+        const val LOOK_BACK_MS = 6 * HOUR_MS
+    }
 }

@@ -32,18 +32,25 @@ interface RulesDao {
     @Query("DELETE FROM schedules WHERE id = :id") suspend fun deleteSchedule(id: Long)
 
     @Query("SELECT * FROM shorts_rules ORDER BY target, id") fun shortsRulesFlow(): Flow<List<ShortsRuleEntity>>
-    @Query("SELECT COUNT(*) FROM shorts_rules") suspend fun shortsRuleCount(): Int
+    @Query("SELECT * FROM schedules") suspend fun allSchedules(): List<ScheduleEntity>
+    @Query("SELECT * FROM shorts_rules") suspend fun allShortsRules(): List<ShortsRuleEntity>
     @Upsert suspend fun upsertShortsRule(rule: ShortsRuleEntity): Long
     @Insert suspend fun insertShortsRules(rules: List<ShortsRuleEntity>)
     @Query("DELETE FROM shorts_rules WHERE id = :id") suspend fun deleteShortsRule(id: Long)
     @Query("DELETE FROM shorts_rules WHERE builtIn = 1") suspend fun deleteBuiltInShortsRules()
+
+    // Replacing everything from a backup.
+    @Query("DELETE FROM app_rules") suspend fun clearAppRules()
+    @Query("DELETE FROM schedules") suspend fun clearSchedules()
+    @Insert suspend fun insertSchedules(s: List<ScheduleEntity>)
+    @Query("DELETE FROM shorts_rules") suspend fun clearShortsRules()
 }
 
 @Dao
 interface ActivityDao {
     @Query("SELECT * FROM sessions WHERE status = 'ACTIVE' ORDER BY startedAt DESC LIMIT 1") fun activeSessionFlow(): Flow<SessionEntity?>
     @Query("SELECT * FROM sessions WHERE status = 'ACTIVE' ORDER BY startedAt DESC LIMIT 1") suspend fun activeSession(): SessionEntity?
-    @Query("SELECT * FROM sessions WHERE status != 'ACTIVE' ORDER BY startedAt DESC LIMIT :limit") fun recentSessionsFlow(limit: Int): Flow<List<SessionEntity>>
+    @Query("SELECT * FROM sessions WHERE status = 'COMPLETED' AND startedAt >= :from") fun completedSessionsFlow(from: Long): Flow<List<SessionEntity>>
     @Insert suspend fun insertSession(s: SessionEntity): Long
     @Upsert suspend fun upsertSession(s: SessionEntity)
 
@@ -84,6 +91,11 @@ interface ActivityDao {
     @Query("DELETE FROM day_records") suspend fun clearDays()
     @Query("DELETE FROM points_log") suspend fun clearPoints()
     @Query("DELETE FROM sessions WHERE status != 'ACTIVE'") suspend fun clearFinishedSessions()
+    @Query("DELETE FROM jar_entries") suspend fun clearJar()
+    @Insert suspend fun insertSessions(s: List<SessionEntity>)
+    @Insert suspend fun insertDays(d: List<DayRecordEntity>)
+    @Insert suspend fun insertAllPoints(p: List<PointsEntryEntity>)
+    @Insert suspend fun insertAllJar(j: List<JarEntryEntity>)
 }
 
 @Dao
@@ -96,4 +108,7 @@ interface RewardsDao {
     @Query("SELECT * FROM redemptions ORDER BY at DESC LIMIT :limit") fun redemptionsFlow(limit: Int): Flow<List<RedemptionEntity>>
     @Query("SELECT * FROM redemptions") suspend fun allRedemptions(): List<RedemptionEntity>
     @Insert suspend fun insertRedemption(r: RedemptionEntity)
+    @Query("DELETE FROM rewards") suspend fun clearRewards()
+    @Query("DELETE FROM redemptions") suspend fun clearRedemptions()
+    @Insert suspend fun insertRedemptions(r: List<RedemptionEntity>)
 }

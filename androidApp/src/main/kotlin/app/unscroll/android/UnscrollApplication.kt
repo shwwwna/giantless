@@ -49,10 +49,16 @@ open class UnscrollApplication : Application() {
     /** Completes a session when its time is up: precisely while the process runs, and via an alarm otherwise. */
     private fun watchSessions() {
         var timer: Job? = null
+        var first = true
         graph.scope.launch {
             graph.repo.activeSession.distinctUntilChanged { a, b -> a?.id == b?.id && a?.plannedEndAt == b?.plannedEndAt }.collect { session ->
                 timer?.cancel()
                 setSessionAlarm(session)
+                // A restart of the phone clears the countdown notification of a session that is still running.
+                if (first && session != null && session.plannedEndAt > graph.clock.nowMillis()) {
+                    graph.notifier.sessionStarted(session.plannedEndAt, session.strict, session.plannedMinutes)
+                }
+                first = false
                 if (session != null) {
                     timer = graph.scope.launch {
                         delay((session.plannedEndAt - graph.clock.nowMillis()).coerceAtLeast(0))

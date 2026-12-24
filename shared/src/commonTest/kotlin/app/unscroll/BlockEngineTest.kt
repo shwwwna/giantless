@@ -85,6 +85,16 @@ class BlockEngineTest {
         assertEquals(now + 5 * MIN, d.recheckAt)
     }
 
+    @Test fun breakEndsWhenAStrictScheduleStarts() {
+        val at = t("2026-12-07", "21:50")
+        val bedtime = ScheduleRule(1, "Bedtime", Schedules.EVERY_DAY, 22 * 60, 7 * 60, strict = true)
+        val d = BlockEngine.decide(input(schedules = listOf(bedtime), brk = at + 15 * MIN, at = at))
+        assertEquals(BlockDecision.Allow(recheckAt = t("2026-12-07", "22:00")), d)
+        // A regular schedule can be skipped with a break, so the break runs its full length.
+        val regular = BlockEngine.decide(input(schedules = listOf(bedtime.copy(strict = false)), brk = at + 15 * MIN, at = at))
+        assertEquals(BlockDecision.Allow(recheckAt = at + 15 * MIN), regular)
+    }
+
     @Test fun sessionOnlyCoversItsApps() {
         val s = SessionRule(1, now + 30 * MIN, strict = false, packages = setOf("com.reddit"))
         assertIs<BlockDecision.Allow>(BlockEngine.decide(input(session = s)))

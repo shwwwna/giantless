@@ -49,6 +49,8 @@ interface PlatformBridge {
     fun launchApp(packageName: String)
     /** Writes [content] to a temporary file and opens the share sheet for it. */
     suspend fun shareFile(fileName: String, mimeType: String, content: String)
+    /** Lets the user choose a file and returns its text, or null if they changed their mind. Throws if it can't be read. */
+    suspend fun pickTextFile(): String?
 }
 
 interface UsageProvider {

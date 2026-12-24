@@ -6,6 +6,7 @@ import app.unscroll.core.AppClock
 import app.unscroll.core.DAY_MS
 import app.unscroll.core.plusDays
 import app.unscroll.core.today
+import app.unscroll.core.weekStart
 import app.unscroll.domain.block.ScheduleRule
 import app.unscroll.domain.block.SessionRule
 import app.unscroll.domain.shorts.DefaultShortsRules
@@ -14,8 +15,6 @@ import app.unscroll.domain.shorts.ShortsRuleSpec
 import app.unscroll.domain.shorts.ShortsTarget
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
 
 /** Single entry point to stored data. All multi-step writes run in one transaction. */
 class Repository(private val db: UnscrollDatabase, private val clock: AppClock) {
@@ -42,9 +41,12 @@ class Repository(private val db: UnscrollDatabase, private val clock: AppClock) 
 
     /** First-run setup: seeds default rewards and Shorts rules once. */
     suspend fun ensureSeeded() = tx {
-        if (settingsDao.settings() == null) settingsDao.upsertSettings(SettingsEntity(createdAt = clock.nowMillis()))
+        if (settingsDao.settings() == null) {
+            settingsDao.upsertSettings(SettingsEntity(createdAt = clock.nowMillis()))
+            // Only once: someone who deleted every rule doesn't want them back after a restart.
+            rulesDao.insertShortsRules(defaultShortsRules())
+        }
         if (settingsDao.profile() == null) settingsDao.upsertProfile(ProfileEntity())
-        if (rulesDao.shortsRuleCount() == 0) rulesDao.insertShortsRules(defaultShortsRules())
         if (rewardsDao.allRewards().isEmpty()) {
             val now = clock.nowMillis()
             rewardsDao.insertRewards(
@@ -106,7 +108,7 @@ class Repository(private val db: UnscrollDatabase, private val clock: AppClock) 
     // ---------------------------------------------------------------- sessions
 
     val activeSession: Flow<SessionEntity?> = activityDao.activeSessionFlow()
-    val recentSessions: Flow<List<SessionEntity>> = activityDao.recentSessionsFlow(20)
+    fun completedSessionsSince(from: Long): Flow<List<SessionEntity>> = activityDao.completedSessionsFlow(from)
     suspend fun activeSession(): SessionEntity? = activityDao.activeSession()
 
     suspend fun startSession(minutes: Int, strict: Boolean, packages: Set<String>?): SessionEntity? = tx {
@@ -302,6 +304,7 @@ class Repository(private val db: UnscrollDatabase, private val clock: AppClock) 
 
     suspend fun exportJson(): String {
         val bundle = ExportBundle(
+            version = ExportBundle.VERSION,
             exportedAt = clock.nowMillis(),
             settings = settings(),
             profile = profile(),
@@ -312,8 +315,45 @@ class Repository(private val db: UnscrollDatabase, private val clock: AppClock) 
             jar = activityDao.allJar(),
             rewards = rewardsDao.allRewards(),
             redemptions = rewardsDao.allRedemptions(),
+            schedules = rulesDao.allSchedules(),
+            shortsRules = rulesDao.allShortsRules(),
         )
-        return exportJson.encodeToString(ExportBundle.serializer(), bundle)
+        return bundle.toJson()
+    }
+
+    /** Replaces everything with [backup], from [parseBackup]. A session that is running now keeps running. */
+    suspend fun restore(backup: ExportBundle) = tx {
+        val today = clock.today()
+        settingsDao.upsertSettings(backup.settings)
+        settingsDao.upsertProfile(
+            backup.profile.copy(
+                // A date in the future (a wrong clock on the old phone) would stop scoring until then.
+                lastEvaluatedDate = backup.profile.lastEvaluatedDate?.let { minOf(it, today.toString()) },
+                lastTierWeekStart = backup.profile.lastTierWeekStart?.let { minOf(it, today.weekStart().toString()) },
+            ),
+        )
+        rulesDao.clearAppRules()
+        rulesDao.upsertAppRules(backup.appRules)
+        backup.schedules?.let {
+            rulesDao.clearSchedules()
+            rulesDao.insertSchedules(it)
+        }
+        backup.shortsRules?.let {
+            rulesDao.clearShortsRules()
+            rulesDao.insertShortsRules(it)
+        }
+        activityDao.clearFinishedSessions()
+        activityDao.insertSessions(backup.sessions)
+        activityDao.clearDays()
+        activityDao.insertDays(backup.days)
+        activityDao.clearPoints()
+        activityDao.insertAllPoints(backup.points)
+        activityDao.clearJar()
+        activityDao.insertAllJar(backup.jar)
+        rewardsDao.clearRewards()
+        rewardsDao.insertRewards(backup.rewards)
+        rewardsDao.clearRedemptions()
+        rewardsDao.insertRedemptions(backup.redemptions)
     }
 
     /** Clears XP, coins, streaks and history. Keeps rules, schedules, rewards and settings. */
@@ -323,23 +363,7 @@ class Repository(private val db: UnscrollDatabase, private val clock: AppClock) 
         activityDao.clearFinishedSessions()
         settingsDao.upsertProfile(ProfileEntity(lastEvaluatedDate = clock.today().plusDays(-1).toString(), lastTierWeekStart = profile().lastTierWeekStart))
     }
-
-    private val exportJson = Json { prettyPrint = true; encodeDefaults = true }
 }
-
-@Serializable
-data class ExportBundle(
-    val exportedAt: Long,
-    val settings: SettingsEntity,
-    val profile: ProfileEntity,
-    val appRules: List<AppRuleEntity>,
-    val sessions: List<SessionEntity>,
-    val days: List<DayRecordEntity>,
-    val points: List<PointsEntryEntity>,
-    val jar: List<JarEntryEntity>,
-    val rewards: List<RewardEntity>,
-    val redemptions: List<RedemptionEntity>,
-)
 
 // ---------------------------------------------------------------- mapping to domain types
 

@@ -10,9 +10,11 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
@@ -60,6 +62,7 @@ class GuardService : AccessibilityService() {
 
     private var overlay: View? = null
     private val activityCache = HashMap<String, Boolean>()
+    private val guardPackages by lazy { GUARD_PACKAGES + findSettingsApps() }
 
     private val screenOff = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) = gate.onScreenOff()
@@ -136,7 +139,7 @@ class GuardService : AccessibilityService() {
     private fun onContent(pkg: String) {
         gate.onActivity(pkg)
         if (pkg in graph.blocker.watchedShortsPackages()) scheduleShortsCheck(pkg)
-        if (pkg in GUARD_PACKAGES && graph.blocker.strictGuardActive()) scheduleGuardCheck(pkg)
+        if (pkg in guardPackages && graph.blocker.strictGuardActive()) scheduleGuardCheck(pkg)
     }
 
     private fun scheduleShortsCheck(pkg: String) {
@@ -188,6 +191,19 @@ class GuardService : AccessibilityService() {
             if (candidates.any { ShortsMatcher.matches(rule, it.toNodeInfo()) }) return rule
         }
         return null
+    }
+
+    /** Phone makers split Settings into differently named apps, so ask this phone which ones open the pages to guard. */
+    private fun findSettingsApps(): Set<String> {
+        val self = Uri.fromParts("package", packageName, null)
+        return listOf(
+            Intent(Settings.ACTION_SETTINGS),
+            Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, self),
+            Intent(Intent.ACTION_DELETE, self),
+        ).mapNotNull { runCatching { packageManager.resolveActivity(it, 0)?.activityInfo?.packageName }.getOrNull() }
+            .filter { it != "android" && it != packageName } // "android" is the "Open with" chooser.
+            .toSet()
     }
 
     private fun scheduleGuardCheck(pkg: String) {
@@ -346,7 +362,7 @@ class GuardService : AccessibilityService() {
     )
 
     companion object {
-        /** Settings and installer apps whose Giantless pages are closed in strict mode. */
+        /** Settings and installer apps whose Giantless pages are closed in strict mode, besides the ones found on the phone. */
         val GUARD_PACKAGES = setOf(
             "com.android.settings",
             "com.google.android.packageinstaller",

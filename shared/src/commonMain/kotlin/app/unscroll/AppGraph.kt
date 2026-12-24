@@ -8,6 +8,7 @@ import app.unscroll.platform.CaptureController
 import app.unscroll.platform.Notifier
 import app.unscroll.platform.PlatformBridge
 import app.unscroll.platform.UsageProvider
+import app.unscroll.service.BackupService
 import app.unscroll.service.Blocker
 import app.unscroll.service.EvaluationService
 import app.unscroll.service.SessionService
@@ -33,6 +34,7 @@ class AppGraph(
     val evaluation = EvaluationService(repo, usage, clock, notifier)
     val sessions = SessionService(repo, notifier)
     val blocker = Blocker(repo, usage, clock, scope)
+    val backup = BackupService(repo, platform, blocker, evaluation)
     val capture = CaptureController()
     /** A screen to open next time the main UI is showing; the UI resets it to null once handled. */
     val externalNav = MutableStateFlow<ExternalDestination?>(null)
