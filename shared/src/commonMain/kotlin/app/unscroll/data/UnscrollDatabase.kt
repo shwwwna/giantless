@@ -1,5 +1,6 @@
 package app.unscroll.data
 
+import androidx.room.AutoMigration
 import androidx.room.ConstructedBy
 import androidx.room.Database
 import androidx.room.RoomDatabase
@@ -12,8 +13,9 @@ import androidx.room.RoomDatabaseConstructor
         RewardEntity::class, RedemptionEntity::class, AppOpenEntity::class, BreakEntity::class,
         ShortsRuleEntity::class, DailyCounterEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 @ConstructedBy(UnscrollDatabaseConstructor::class)
 abstract class UnscrollDatabase : RoomDatabase() {

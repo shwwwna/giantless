@@ -17,6 +17,9 @@ data class BlockRequest(
     val opensLeft: Int?,
     val opensPerDay: Int?,
     val minutesPerOpen: Int,
+    /** Seconds to wait before the app can be opened. On its own (no [intention], no [reason]) this is the pause screen. */
+    val pauseSeconds: Int? = null,
+    val opensToday: Int = 0,
 ) {
     fun toIntent(context: Context): Intent = Intent(context, BlockActivity::class.java)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -30,6 +33,8 @@ data class BlockRequest(
         .putExtra(K_OPENS_LEFT, opensLeft ?: -1)
         .putExtra(K_OPENS_PER_DAY, opensPerDay ?: -1)
         .putExtra(K_MINUTES, minutesPerOpen)
+        .putExtra(K_PAUSE, pauseSeconds ?: -1)
+        .putExtra(K_OPENS_TODAY, opensToday)
 
     companion object {
         private const val K_PKG = "pkg"
@@ -42,6 +47,8 @@ data class BlockRequest(
         private const val K_OPENS_LEFT = "opensLeft"
         private const val K_OPENS_PER_DAY = "opensPerDay"
         private const val K_MINUTES = "minutes"
+        private const val K_PAUSE = "pause"
+        private const val K_OPENS_TODAY = "opensToday"
 
         fun from(intent: Intent?): BlockRequest? {
             intent ?: return null
@@ -57,6 +64,8 @@ data class BlockRequest(
                 opensLeft = intent.getIntExtra(K_OPENS_LEFT, -1).takeIf { it >= 0 },
                 opensPerDay = intent.getIntExtra(K_OPENS_PER_DAY, -1).takeIf { it >= 0 },
                 minutesPerOpen = intent.getIntExtra(K_MINUTES, 0),
+                pauseSeconds = intent.getIntExtra(K_PAUSE, -1).takeIf { it > 0 },
+                opensToday = intent.getIntExtra(K_OPENS_TODAY, 0),
             )
         }
 
@@ -64,7 +73,10 @@ data class BlockRequest(
             BlockRequest(pkg, false, d.reason, d.until, d.strict, d.breakAllowed, d.scheduleName, null, null, 0)
 
         fun of(pkg: String, d: BlockDecision.AskIntention) =
-            BlockRequest(pkg, true, null, null, false, false, null, d.opensLeft, d.opensPerDay, d.minutesPerOpen)
+            BlockRequest(pkg, true, null, null, false, false, null, d.opensLeft, d.opensPerDay, d.minutesPerOpen, d.pauseSeconds)
+
+        fun of(pkg: String, d: BlockDecision.Pause) =
+            BlockRequest(pkg, false, null, null, false, false, null, null, null, 0, d.seconds, d.opensToday)
 
         fun guard(pkg: String, until: Long?) =
             BlockRequest(pkg, false, BlockReason.STRICT_GUARD, until, strict = true, breakAllowed = false, scheduleName = null, opensLeft = null, opensPerDay = null, minutesPerOpen = 0)

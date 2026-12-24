@@ -1,5 +1,6 @@
 package app.unscroll.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -28,6 +29,8 @@ data class SettingsEntity(
     val jarReminderHour: Int = 19,
     val dailySummary: Boolean = true,
     val createdAt: Long = 0,
+    /** Show a Bible verse on the pause screen instead of a breathing prompt. Added in database version 2. */
+    @ColumnInfo(defaultValue = "0") val pauseVerses: Boolean = false,
 )
 
 @Serializable
@@ -63,8 +66,11 @@ data class AppRuleEntity(
     val dailyLimitMinutes: Int? = null,
     val opensPerDay: Int? = null,
     val minutesPerOpen: Int? = null,
+    /** Seconds to wait before the app opens; null means no pause. Added in database version 2. */
+    val pauseSeconds: Int? = null,
 ) {
-    val hasLimits: Boolean get() = alwaysBlocked || dailyLimitMinutes != null || opensPerDay != null || minutesPerOpen != null
+    val hasLimits: Boolean
+        get() = alwaysBlocked || dailyLimitMinutes != null || opensPerDay != null || minutesPerOpen != null || pauseSeconds != null
 }
 
 @Serializable

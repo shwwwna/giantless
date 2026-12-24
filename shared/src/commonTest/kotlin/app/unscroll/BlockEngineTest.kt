@@ -31,7 +31,40 @@ class BlockEngineTest {
         goal: Long = 120 * MIN,
         hard: Boolean = false,
         at: Long = now,
-    ) = BlockInput(at, UTC, pkg, setOf(insta), limits, session, schedules, used, opens, window, brk, total, goal, hard)
+        passed: Boolean = false,
+    ) = BlockInput(at, UTC, pkg, setOf(insta), limits, session, schedules, used, opens, window, brk, total, goal, hard, passed)
+
+    @Test fun pauseComesBeforeAnAppThatIsFreeToOpen() {
+        assertEquals(BlockDecision.Pause(10, opensToday = 2), BlockEngine.decide(input(limits = AppLimits(pauseSeconds = 10), opens = 2)))
+    }
+
+    @Test fun noSecondPauseDuringTheSameVisit() {
+        val d = BlockEngine.decide(input(limits = AppLimits(pauseSeconds = 10), passed = true))
+        assertIs<BlockDecision.Allow>(d)
+        assertEquals(t("2026-12-08", "00:00"), d.recheckAt)
+    }
+
+    @Test fun pauseNeverReplacesABlock() {
+        val limits = AppLimits(dailyLimitMinutes = 30, pauseSeconds = 10)
+        val session = SessionRule(1, now + 30 * MIN, strict = false)
+        // A pass from an earlier pause doesn't open a blocked app either.
+        for (passed in listOf(false, true)) {
+            assertIs<BlockDecision.Block>(BlockEngine.decide(input(limits = limits, session = session, passed = passed)))
+            assertIs<BlockDecision.Block>(BlockEngine.decide(input(limits = limits, used = 30 * MIN, passed = passed)))
+        }
+        assertIs<BlockDecision.Pause>(BlockEngine.decide(input(limits = limits, used = 29 * MIN)))
+    }
+
+    @Test fun pauseIsSkippedDuringAnEarnedBreak() {
+        assertIs<BlockDecision.Allow>(BlockEngine.decide(input(limits = AppLimits(pauseSeconds = 10), brk = now + 5 * MIN)))
+    }
+
+    @Test fun openLimitsAndPauseShareOneScreen() {
+        val limits = AppLimits(opensPerDay = 3, minutesPerOpen = 10, pauseSeconds = 15)
+        val ask = assertIs<BlockDecision.AskIntention>(BlockEngine.decide(input(limits = limits)))
+        assertEquals(15, ask.pauseSeconds)
+        assertIs<BlockDecision.Allow>(BlockEngine.decide(input(limits = limits, window = now + 5 * MIN)))
+    }
 
     @Test fun unrestrictedAppIsAllowed() {
         assertIs<BlockDecision.Allow>(BlockEngine.decide(input(pkg = "com.maps")))

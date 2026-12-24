@@ -19,6 +19,8 @@ data class AppLimits(
     val opensPerDay: Int? = null,
     val minutesPerOpen: Int? = null,
     val alwaysBlocked: Boolean = false,
+    /** Seconds to wait before the app opens; null means no pause. */
+    val pauseSeconds: Int? = null,
 ) {
     val usesIntention: Boolean get() = opensPerDay != null || minutesPerOpen != null
 }
@@ -58,6 +60,8 @@ data class BlockInput(
     val totalTodayMs: Long,
     val dailyGoalMs: Long,
     val hardLimitAtGoal: Boolean,
+    /** The user already sat through the pause for this visit. */
+    val pausePassed: Boolean = false,
 )
 
 sealed interface BlockDecision {
@@ -73,7 +77,16 @@ sealed interface BlockDecision {
     ) : BlockDecision
 
     /** The app has open limits: ask the user to spend one open (an "intention") before continuing. */
-    data class AskIntention(val opensLeft: Int?, val opensPerDay: Int?, val minutesPerOpen: Int) : BlockDecision
+    data class AskIntention(
+        val opensLeft: Int?,
+        val opensPerDay: Int?,
+        val minutesPerOpen: Int,
+        /** Also wait this long before the app can be opened. */
+        val pauseSeconds: Int? = null,
+    ) : BlockDecision
+
+    /** Nothing blocks the app, but the user asked for a short wait before it opens. */
+    data class Pause(val seconds: Int, val opensToday: Int) : BlockDecision
 }
 
 object BlockEngine {
@@ -149,8 +162,14 @@ object BlockEngine {
                 opensLeft = perDay?.let { it - i.opensToday },
                 opensPerDay = perDay,
                 minutesPerOpen = limits.minutesPerOpen ?: DEFAULT_MINUTES_PER_OPEN,
+                pauseSeconds = limits.pauseSeconds,
             )
         }
+
+        // 10. A pause never blocks. It only comes before an app that is otherwise free to open.
+        val pause = limits?.pauseSeconds
+        if (pause != null && !i.pausePassed) return BlockDecision.Pause(pause, i.opensToday)
+
         return BlockDecision.Allow(rechecks.min())
     }
 }

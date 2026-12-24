@@ -168,12 +168,15 @@ fun LimitEditorRoute(graph: AppGraph, packageName: String, onDone: () -> Unit) {
     var opensOn by rememberSaveable { mutableStateOf(false) }
     var opens by rememberSaveable { mutableIntStateOf(3) }
     var perOpen by rememberSaveable { mutableIntStateOf(10) }
+    var pauseOn by rememberSaveable { mutableStateOf(false) }
+    var pause by rememberSaveable { mutableIntStateOf(10) }
     LaunchedEffect(packageName) {
         graph.repo.appRule(packageName)?.let { r ->
             always = r.alwaysBlocked
             dailyOn = r.dailyLimitMinutes != null; daily = r.dailyLimitMinutes ?: 30
             opensOn = r.opensPerDay != null || r.minutesPerOpen != null
             opens = r.opensPerDay ?: 3; perOpen = r.minutesPerOpen ?: 10
+            pauseOn = r.pauseSeconds != null; pause = r.pauseSeconds ?: 10
         }
         loaded = true
     }
@@ -189,6 +192,14 @@ fun LimitEditorRoute(graph: AppGraph, packageName: String, onDone: () -> Unit) {
                 Column {
                     Text(label, style = MaterialTheme.typography.titleLarge)
                     Text(packageName, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            UCard {
+                SwitchRow("Pause before opening", "Take a breath first, then choose. Never blocks the app.", pauseOn, enabled = !always) { pauseOn = it }
+                if (pauseOn && !always) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                        Stepper(pause, { pause = it }, 5..30, 5) { "$it sec" }
+                    }
                 }
             }
             UCard {
@@ -224,6 +235,7 @@ fun LimitEditorRoute(graph: AppGraph, packageName: String, onDone: () -> Unit) {
                                 dailyLimitMinutes = if (dailyOn && !always) daily else null,
                                 opensPerDay = if (opensOn && !always) opens else null,
                                 minutesPerOpen = if (opensOn && !always) perOpen else null,
+                                pauseSeconds = if (pauseOn && !always) pause else null,
                             )
                         }
                     }
@@ -240,6 +252,7 @@ fun LimitEditorRoute(graph: AppGraph, packageName: String, onDone: () -> Unit) {
 
 fun limitSummary(r: AppRuleEntity): String = buildList {
     if (r.alwaysBlocked) add("Blocked")
+    r.pauseSeconds?.let { add("$it sec pause") }
     r.dailyLimitMinutes?.let { add("${formatMinutes(it)} a day") }
     if (r.opensPerDay != null || r.minutesPerOpen != null) {
         val opens = r.opensPerDay?.let { "$it opens" } ?: "Unlimited opens"

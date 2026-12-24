@@ -24,6 +24,7 @@ import app.unscroll.domain.block.AppLimits
 import app.unscroll.domain.block.BlockDecision
 import app.unscroll.domain.block.BlockEngine
 import app.unscroll.domain.block.BlockInput
+import app.unscroll.domain.block.PausePasses
 import app.unscroll.domain.block.ScheduleRule
 import app.unscroll.domain.block.Schedules
 import app.unscroll.domain.game.DayEvaluator
@@ -280,6 +281,9 @@ class Blocker(
         return shorts.filter { it.enabled }.mapNotNull { it.toSpec() }.filter { s.shortsTargetEnabled(it.target) }.groupBy { it.packageName }
     }
 
+    /** Apps let through the pause screen. The accessibility service reports when they come and go. */
+    val pauses = PausePasses()
+
     private val usageMutex = Mutex()
     private var cached: Pair<Long, UsageSummary>? = null
 
@@ -305,16 +309,17 @@ class Blocker(
             zone = clock.zone(),
             packageName = pkg,
             distracting = snap.distracting,
-            limits = rule?.let { AppLimits(it.dailyLimitMinutes, it.opensPerDay, it.minutesPerOpen, it.alwaysBlocked) },
+            limits = rule?.let { AppLimits(it.dailyLimitMinutes, it.opensPerDay, it.minutesPerOpen, it.alwaysBlocked, it.pauseSeconds) },
             session = snap.session?.toRule(),
             schedules = snap.schedules,
             usedTodayMs = summary?.perAppMs?.get(pkg) ?: 0L,
-            opensToday = if (intention) repo.opensToday(pkg) else 0,
+            opensToday = if (intention || rule?.pauseSeconds != null) repo.opensToday(pkg) else 0,
             openWindowEndsAt = if (intention) repo.openWindowEnd(pkg) else null,
             breakEndsAt = repo.breakEnd(pkg),
             totalTodayMs = summary?.totalMs(excluded) ?: 0L,
             dailyGoalMs = s.dailyGoalMinutes * MINUTE_MS,
             hardLimitAtGoal = s.hardLimitAtGoal,
+            pausePassed = pauses.has(pkg),
         )
         return BlockEngine.decide(input)
     }

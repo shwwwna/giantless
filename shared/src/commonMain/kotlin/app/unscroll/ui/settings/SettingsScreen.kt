@@ -165,6 +165,13 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) {
                 ValueRow("Shorts & Reels", if (s.shortsEnabled) "On" else "Off", null, actions.openShorts)
             }
 
+            SectionHeader("Pause screen")
+            UCard {
+                SwitchRow("Show a Bible verse", "Instead of the breathing prompt (King James Version)", s.pauseVerses) { v ->
+                    actions.update { it.copy(pauseVerses = v) }
+                }
+            }
+
             SectionHeader("Strict mode")
             UCard {
                 SwitchRow(

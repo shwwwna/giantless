@@ -21,6 +21,7 @@ No account, no ads, no tracking. The app has no internet permission, so your dat
 - Schedules (bedtime, work hours, any days and times), strict or regular.
 - Per-app limits: daily time budget, opens per day with a set number of minutes per open, or blocked completely.
 - Before opening a limited app, you're asked why. It opens only after you pick or type a reason.
+- **Pause before opening:** a short breath (5 to 30 seconds) before an app you choose, then you decide. It never blocks the app. Coming back within 5 minutes doesn't pause you again. Settings can show a Bible verse (KJV) instead of the breathing prompt. Set it per app in Focus > App limits.
 - Breaks cost coins (5 min for 10 coins, 15 min for 25). Strict blocks can't be broken.
 - Strict mode protection: while a strict session or schedule runs, Unscroll closes Android's settings pages for Unscroll (app info, accessibility, uninstall), so it can't be switched off in a weak moment.
 - Optional uninstall protection (device admin with no policies).
@@ -128,7 +129,7 @@ Strict mode is meant to be hard to escape, but there is always a way out:
 Requirements: JDK 17 or newer, Android SDK with platform 36 (`ANDROID_HOME` or `local.properties` with `sdk.dir`).
 
 ```bash
-./gradlew :shared:testDebugUnitTest       # unit tests for the engines (43 tests)
+./gradlew :shared:testDebugUnitTest       # unit tests for the engines (56 tests)
 ./gradlew :androidApp:assembleRelease     # APK in androidApp/build/outputs/apk/release/
 ./gradlew :androidApp:testDebugUnitTest   # renders every screen and the widget to androidApp/build/screenshots/ (Robolectric)
 ```
@@ -160,7 +161,7 @@ shared/src/commonMain/kotlin/app/unscroll/
 shared/src/androidMain/   Database factory
 androidApp/src/main/kotlin/app/unscroll/android/
   GuardService.kt           Accessibility service: foreground app, blocking, Shorts, strict guard, capture button
-  BlockActivity.kt          Block and "why are you opening this?" screens
+  BlockActivity.kt          Block, pause and "why are you opening this?" screens
   GoalWidget.kt             Home screen widget (layouts are in res/layout/widget_*.xml)
   AndroidUsageProvider.kt   Screen time from UsageStatsManager events
   AndroidPlatformBridge.kt  Permissions, app list and icons, settings intents, file sharing
@@ -174,6 +175,7 @@ Stack: Kotlin 2.2, Compose Multiplatform 1.9, Material 3, Room 2.8 (KMP, bundled
 
 Everything here builds and passes its unit tests, but these parts need a real phone to confirm:
 - Foreground-app detection and the block screen on your Android version and phone brand.
+- The pause screen: that it appears before the app can be used, and that **Open** returns you to the exact message or post you tapped.
 - The Shorts and Reels rules against the current versions of YouTube, Instagram, Facebook and Snapchat.
 - The strict-mode guard on your phone's Settings app, which differs by manufacturer.
 - Background reliability (session completion, daily scoring, reminders) under aggressive battery savers.

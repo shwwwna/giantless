@@ -9,10 +9,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import app.unscroll.ui.components.DayChips
 import app.unscroll.data.JarEntryEntity
 import app.unscroll.data.JarReason
@@ -21,6 +25,7 @@ import app.unscroll.data.RewardEntity
 import app.unscroll.data.SettingsEntity
 import app.unscroll.data.ShortsRuleEntity
 import app.unscroll.domain.block.BlockReason
+import app.unscroll.domain.block.PauseVerses
 import app.unscroll.domain.game.DayStatus
 import app.unscroll.domain.game.GameRules
 import app.unscroll.domain.game.Tier
@@ -58,6 +63,7 @@ import app.unscroll.ui.today.TodayActions
 import app.unscroll.ui.today.TodayScreen
 import app.unscroll.ui.today.TodayState
 import kotlinx.datetime.TimeZone
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -105,10 +111,10 @@ class ScreenshotTest {
         distractingCount = 5,
     )
 
-    private fun shot(name: String, content: @Composable () -> Unit) {
+    private fun shot(name: String, afterMs: Long = 1_000, content: @Composable () -> Unit) {
         rule.mainClock.autoAdvance = false
         rule.setContent { UnscrollTheme(darkTheme = name.endsWith("dark")) { content() } }
-        rule.mainClock.advanceTimeBy(1_000)
+        rule.mainClock.advanceTimeBy(afterMs)
         saveScreenshot(name, draw(rule.activity.window.decorView))
     }
 
@@ -309,6 +315,42 @@ class ScreenshotTest {
             { now },
             BlockActions(),
         )
+    }
+
+    /** Follows the test's clock, so the countdown really counts down. */
+    private val ticking = { now + rule.mainClock.currentTime }
+    private val pause = BlockUi.Pause("com.instagram.android", "Instagram", seconds = 10, opensToday = 2, resistCoins = 1)
+
+    @Test fun pause() = shot("20-pause", afterMs = 3_500) { BlockScreen(pause, TimeZone.UTC, ticking, BlockActions()) }
+
+    @Test fun pauseVerseDark() = shot("21-pause-verse-dark", afterMs = 3_500) {
+        BlockScreen(pause.copy(opensToday = 0, resistCoins = 0, verse = PauseVerses.all.maxBy { it.text.length }), TimeZone.UTC, ticking, BlockActions())
+    }
+
+    @Test fun pauseOver() = shot("22-pause-over", afterMs = 10_500) { BlockScreen(pause, TimeZone.UTC, ticking, BlockActions()) }
+
+    @Test fun pauseWithReason() = shot("23-pause-reason") {
+        BlockScreen(
+            BlockUi.Intention("com.google.android.youtube", "YouTube", opensLeft = 2, opensPerDay = 3, minutesPerOpen = 10, resistCoins = 1, pauseSeconds = 10),
+            TimeZone.UTC,
+            ticking,
+            BlockActions(),
+        )
+    }
+
+    @Test fun openWaitsForTheWholePauseButCloseDoesNot() {
+        var opened = 0
+        var closed = 0
+        rule.mainClock.autoAdvance = false
+        rule.setContent { UnscrollTheme { BlockScreen(pause, TimeZone.UTC, ticking, BlockActions(close = { closed++ }, openAfterPause = { opened++ })) } }
+        rule.mainClock.advanceTimeBy(9_000)
+        rule.onNodeWithText("Open Instagram in", substring = true).assertIsNotEnabled()
+        rule.onNodeWithText("Close Instagram", substring = true).assertIsEnabled().performClick()
+        rule.mainClock.advanceTimeBy(1_500)
+        rule.onNodeWithText("Open Instagram").assertIsEnabled().performClick()
+        rule.mainClock.advanceTimeBy(100)
+        assertEquals(1, closed)
+        assertEquals(1, opened)
     }
 
     @Test fun strictBlockDark() = shot("10-block-strict-dark") {

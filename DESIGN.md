@@ -44,6 +44,7 @@ Monospace is used only for Shorts rule patterns and view IDs, where the exact ch
 
 - Radii: 8 / 12 / 18 / 24 / 32dp. Cards use 24dp. Small tiles inside a row match the cards they sit next to.
 - Cards are white on a near-white mint background in light mode, with no shadows. Elevation comes from the tonal difference only.
+- The pause screen follows the block screen, with **Close** as the primary button and **Open** outlined. Its breathing circle (4 seconds in, 6 out) is the one looping animation in the app: it sets the pace of the breath, so the motion is the content. It holds still when the system's animations are off.
 - The block screen is a flat background. It's set apart by its layout (large app icon, centred message, one primary action), not by a gradient. (A gradient there broke text contrast.)
 
 ## Icons

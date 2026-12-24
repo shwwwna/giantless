@@ -2,6 +2,7 @@ package app.unscroll.android
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
@@ -18,6 +19,7 @@ import app.unscroll.core.today
 import app.unscroll.data.AppRuleEntity
 import app.unscroll.data.ProfileEntity
 import app.unscroll.domain.block.BlockReason
+import app.unscroll.domain.block.PauseVerses
 import app.unscroll.domain.game.GameRules
 import app.unscroll.ui.block.BlockActions
 import app.unscroll.ui.block.BlockScreen
@@ -28,7 +30,7 @@ import app.unscroll.ui.components.launch
 import app.unscroll.ui.theme.UnscrollTheme
 import kotlinx.coroutines.launch
 
-/** Full-screen block or "why are you opening this?" screen, shown by [GuardService]. */
+/** Full-screen block, pause or "why are you opening this?" screen, shown by [GuardService]. */
 class BlockActivity : ComponentActivity() {
     private val app get() = UnscrollApplication.from(this)
     private var request by mutableStateOf<BlockRequest?>(null)
@@ -70,7 +72,14 @@ class BlockActivity : ComponentActivity() {
                     val resistCoins = if (req.reason != BlockReason.STRICT_GUARD && resistUsed + GameRules.RESIST_COINS <= GameRules.MAX_RESIST_COINS_PER_DAY) GameRules.RESIST_COINS else 0
                     val rule = rules.firstOrNull { it.packageName == req.packageName }
                     val ui = if (req.intention) {
-                        BlockUi.Intention(req.packageName, label, req.opensLeft, req.opensPerDay, req.minutesPerOpen, resistCoins)
+                        BlockUi.Intention(req.packageName, label, req.opensLeft, req.opensPerDay, req.minutesPerOpen, resistCoins, req.pauseSeconds)
+                    } else if (req.pauseSeconds != null) {
+                        val verse = if (graph.blocker.snapshot.value.settings.pauseVerses) {
+                            PauseVerses.at(graph.clock.today().dayOfYear + req.opensToday)
+                        } else {
+                            null
+                        }
+                        BlockUi.Pause(req.packageName, label, req.pauseSeconds, req.opensToday, resistCoins, verse)
                     } else {
                         BlockUi.Blocked(
                             packageName = req.packageName,
@@ -107,6 +116,7 @@ class BlockActivity : ComponentActivity() {
                                     reopen(req.packageName)
                                 }
                             },
+                            openAfterPause = { openAfterPause(req.packageName) },
                             openApp = { reopen(req.packageName) },
                         ),
                     )
@@ -123,6 +133,17 @@ class BlockActivity : ComponentActivity() {
             graph.launch { graph.repo.rewardResist(GameRules.RESIST_COINS, GameRules.MAX_RESIST_COINS_PER_DAY) }
         }
         startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        finish()
+    }
+
+    /**
+     * Closes this screen instead of launching the app again: the app is still underneath, on the exact message or
+     * post the user tapped. If it isn't, opening it again within the return window skips the pause.
+     */
+    private fun openAfterPause(packageName: String) {
+        val graph = app.graph
+        graph.blocker.pauses.grant(packageName, SystemClock.elapsedRealtime())
+        graph.launch { graph.repo.recordPausedOpen(packageName) }
         finish()
     }
 

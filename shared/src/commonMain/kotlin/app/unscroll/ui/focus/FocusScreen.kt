@@ -142,7 +142,7 @@ fun FocusScreen(state: FocusState, actions: FocusActions) {
                 }
             }
             if (state.limits.isEmpty()) {
-                item { UCard { EmptyState(AppIcons.Hourglass, "No app limits", "Give an app a daily time budget, a number of opens per day, or block it completely.") } }
+                item { UCard { EmptyState(AppIcons.Hourglass, "No app limits", "Add a short pause before an app opens, give it a daily time budget or a number of opens, or block it completely.") } }
             }
             items(state.limits, key = { "l${it.packageName}" }) { l ->
                 UCard(onClick = { actions.editLimit(l.packageName) }) {

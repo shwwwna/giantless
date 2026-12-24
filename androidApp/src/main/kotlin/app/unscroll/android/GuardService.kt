@@ -2,13 +2,18 @@ package app.unscroll.android
 
 import android.accessibilityservice.AccessibilityService
 import android.annotation.SuppressLint
+import android.app.KeyguardManager
+import android.content.BroadcastReceiver
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.telecom.TelecomManager
 import android.util.TypedValue
@@ -20,6 +25,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.content.ContextCompat
 import app.unscroll.ExternalDestination
 import app.unscroll.core.MINUTE_MS
 import app.unscroll.core.today
@@ -73,8 +79,15 @@ class GuardService : AccessibilityService() {
     private lateinit var homeApps: Set<String>
     private lateinit var neverBlock: Set<String>
 
+    private val screenOff = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            foreground?.let { graph.blocker.pauses.left(it, SystemClock.elapsedRealtime()) }
+        }
+    }
+
     override fun onServiceConnected() {
         super.onServiceConnected()
+        ContextCompat.registerReceiver(this, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
         homeApps = runCatching { findHomeApps() }.getOrDefault(emptySet())
         neverBlock = runCatching { buildNeverBlock() }.getOrDefault(emptySet())
         runCatching { app.bridge.refreshPermissions() }
@@ -90,6 +103,7 @@ class GuardService : AccessibilityService() {
 
     override fun onUnbind(intent: Intent?): Boolean {
         removeOverlay()
+        runCatching { unregisterReceiver(screenOff) }
         scope.cancel()
         main.removeCallbacksAndMessages(null)
         runCatching { app.bridge.refreshPermissions() }
@@ -142,6 +156,9 @@ class GuardService : AccessibilityService() {
         // Before the check below: unlocking to the home screen isn't a change of app, but time has passed.
         if (pkg in homeApps) GoalWidget.refresh(this)
         if (pkg == foreground) return
+        val now = SystemClock.elapsedRealtime()
+        foreground?.let { graph.blocker.pauses.left(it, now) }
+        graph.blocker.pauses.entered(pkg, now)
         foreground = pkg
         recheckJob?.cancel()
         nextCheckAt = Long.MAX_VALUE
@@ -162,6 +179,7 @@ class GuardService : AccessibilityService() {
                 is BlockDecision.Allow -> decision.recheckAt?.let { scheduleRecheck(pkg, it) }
                 is BlockDecision.Block -> showBlock(BlockRequest.of(pkg, decision))
                 is BlockDecision.AskIntention -> showBlock(BlockRequest.of(pkg, decision))
+                is BlockDecision.Pause -> showBlock(BlockRequest.of(pkg, decision))
             }
         }
     }
@@ -215,12 +233,21 @@ class GuardService : AccessibilityService() {
     // ------------------------------------------------------------------ content: missed rechecks, Shorts, strict guard
 
     private fun onContent(pkg: String) {
+        if (pkg == foreground && graph.blocker.pauses.isAway(pkg)) backAfterScreenOff(pkg)
         if (pkg == foreground && graph.clock.nowMillis() >= nextCheckAt) {
             nextCheckAt = Long.MAX_VALUE
             evaluate(pkg)
         }
         if (pkg in graph.blocker.watchedShortsPackages()) scheduleShortsCheck(pkg)
         if (pkg in GUARD_PACKAGES && graph.blocker.strictGuardActive()) scheduleGuardCheck(pkg)
+    }
+
+    /** The app was in front when the screen went off, so no change of app is reported when it comes back. */
+    private fun backAfterScreenOff(pkg: String) {
+        if (getSystemService(PowerManager::class.java)?.isInteractive == false) return
+        if (getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true) return
+        graph.blocker.pauses.entered(pkg, SystemClock.elapsedRealtime())
+        evaluate(pkg)
     }
 
     private fun scheduleShortsCheck(pkg: String) {

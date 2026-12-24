@@ -89,7 +89,7 @@ class Repository(private val db: UnscrollDatabase, private val clock: AppClock) 
 
     suspend fun clearLimits(pkg: String) = tx {
         rulesDao.appRule(pkg)?.let {
-            rulesDao.upsertAppRule(it.copy(alwaysBlocked = false, dailyLimitMinutes = null, opensPerDay = null, minutesPerOpen = null))
+            rulesDao.upsertAppRule(it.copy(alwaysBlocked = false, dailyLimitMinutes = null, opensPerDay = null, minutesPerOpen = null, pauseSeconds = null))
         }
     }
 
@@ -245,6 +245,9 @@ class Repository(private val db: UnscrollDatabase, private val clock: AppClock) 
         val now = clock.nowMillis()
         activityDao.insertOpen(AppOpenEntity(packageName = pkg, date = todayKey(), openedAt = now, windowEndsAt = now + minutes * 60_000L, intention = intention))
     }
+
+    /** An open after a pause: counted for today, with no time window attached. */
+    suspend fun recordPausedOpen(pkg: String) = recordOpen(pkg, minutes = 0, intention = "")
 
     suspend fun breakEnd(pkg: String): Long? = activityDao.breakEnd(pkg, clock.nowMillis())
 
