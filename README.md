@@ -227,4 +227,6 @@ Pushing a version tag builds a signed APK on GitHub Actions and publishes it as 
 git tag v0.1.3 && git push origin v0.1.3
 ```
 
+Or create the tag on GitHub's **Releases > Draft a new release** page. The APKs appear on the release a few minutes later.
+
 Bump `versionCode` and `versionName` in `androidApp/build.gradle.kts` first. CI signs with the `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` repository secrets (the keystore, base64-encoded, and its password; key alias `unscroll`).

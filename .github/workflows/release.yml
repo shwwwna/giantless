@@ -51,5 +51,11 @@ jobs:
           Otherwise get `Giantless.apk`. Either one installs over the other, or over Unscroll, and keeps your data.
           (`Unscroll.apk` is a copy of `Giantless.apk` for old links.)
           EOF
-          gh release create "$GITHUB_REF_NAME" Giantless.apk Giantless-bank-friendly.apk Unscroll.apk \
-            --title "Giantless $GITHUB_REF_NAME" --notes-file notes.md --generate-notes
+          files=(Giantless.apk Giantless-bank-friendly.apk Unscroll.apk)
+          # The release already exists if the tag was created on GitHub's "New release" page.
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${files[@]}" --clobber
+            gh release edit "$GITHUB_REF_NAME" --title "Giantless $GITHUB_REF_NAME" --notes-file notes.md
+          else
+            gh release create "$GITHUB_REF_NAME" "${files[@]}" --title "Giantless $GITHUB_REF_NAME" --notes-file notes.md --generate-notes
+          fi
