@@ -97,7 +97,7 @@ class AndroidPlatformBridge(private val app: Application) : PlatformBridge {
 
     override fun openAccessibilitySettings() {
         if (Build.VERSION.SDK_INT >= 33) {
-            // Opens Unscroll's own page in accessibility settings where supported; falls back to the list.
+            // Opens Giantless's own page in accessibility settings where supported; falls back to the list.
             val details = Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS")
                 .putExtra(Intent.EXTRA_COMPONENT_NAME, ComponentName(app, GuardService::class.java).flattenToString())
             if (start(details)) return
@@ -192,6 +192,6 @@ class AndroidPlatformBridge(private val app: Application) : PlatformBridge {
             .putExtra(Intent.EXTRA_STREAM, uri)
             .putExtra(Intent.EXTRA_SUBJECT, fileName)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        start(Intent.createChooser(send, "Export Unscroll data"))
+        start(Intent.createChooser(send, "Export Giantless data"))
     }
 }

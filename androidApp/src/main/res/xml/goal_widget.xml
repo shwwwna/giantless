@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Starts at 2x2 and stretches sideways. Unscroll sends its own updates, so there is no updatePeriodMillis. -->
+<!-- Starts at 2x2 and stretches sideways. Giantless sends its own updates, so there is no updatePeriodMillis. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:description="@string/widget_description"

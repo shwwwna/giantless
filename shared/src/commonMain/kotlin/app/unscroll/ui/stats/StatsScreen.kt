@@ -108,7 +108,7 @@ fun StatsScreen(state: StatsState, onSelect: (Int) -> Unit) {
                                 Text("Loading your week…", style = MaterialTheme.typography.bodyMedium)
                             }
                             state.error -> Text(
-                                "Couldn't read your screen time. Unscroll tries again every minute.",
+                                "Couldn't read your screen time. Giantless tries again every minute.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(top = Gaps.s),

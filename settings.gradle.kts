@@ -1,4 +1,4 @@
-rootProject.name = "Unscroll"
+rootProject.name = "Giantless"
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
 pluginManagement {

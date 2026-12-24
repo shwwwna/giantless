@@ -37,12 +37,12 @@ jobs:
       - name: Build APK
         run: ./gradlew :androidApp:assembleRelease
 
-      # Unscroll.apk keeps a fixed name so releases/latest/download/Unscroll.apk always works.
+      # Giantless.apk keeps a fixed name so releases/latest/download/Giantless.apk always works.
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp androidApp/build/outputs/apk/release/androidApp-release.apk Unscroll.apk
-          cp Unscroll.apk "Unscroll-${GITHUB_REF_NAME#v}.apk"
-          gh release create "$GITHUB_REF_NAME" Unscroll.apk "Unscroll-${GITHUB_REF_NAME#v}.apk" \
-            --title "Unscroll $GITHUB_REF_NAME" --generate-notes
+          cp androidApp/build/outputs/apk/release/androidApp-release.apk Giantless.apk
+          cp Giantless.apk "Giantless-${GITHUB_REF_NAME#v}.apk"
+          gh release create "$GITHUB_REF_NAME" Giantless.apk "Giantless-${GITHUB_REF_NAME#v}.apk" \
+            --title "Giantless $GITHUB_REF_NAME" --generate-notes

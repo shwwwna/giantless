@@ -184,5 +184,5 @@ fun scoringText(): String = buildString {
     appendLine()
     appendLine("Tiers: ${TierEngine.rulesText()}")
     appendLine()
-    append("Honor jar: when it's on, every missed day adds your stake to the jar, even if a life saves the streak. Unscroll never moves money. You pay it out yourself.")
+    append("Honor jar: when it's on, every missed day adds your stake to the jar, even if a life saves the streak. Giantless never moves money. You pay it out yourself.")
 }

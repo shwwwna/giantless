@@ -75,7 +75,7 @@ class GoalWidgetTest {
     }
 
     @Test fun tapOpensToday() {
-        listOf(goal, WidgetContent.Message("Tap to finish setting up Unscroll.")).forEach { content ->
+        listOf(goal, WidgetContent.Message("Tap to finish setting up Giantless.")).forEach { content ->
             widget(content, 170, 170).findViewById<View>(android.R.id.background).performClick()
             val opened = shadowOf(activity).nextStartedActivity
             assertEquals(MainActivity::class.java.name, opened?.component?.className)
@@ -130,7 +130,7 @@ class GoalWidgetTest {
         layout(0, 0, measuredWidth, measuredHeight)
     }
 
-    /** A copy made the way it reaches the launcher: written out by Unscroll and read back in another process. */
+    /** A copy made the way it reaches the launcher: written out by Giantless and read back in another process. */
     private fun RemoteViews.sent(): RemoteViews {
         val parcel = Parcel.obtain()
         writeToParcel(parcel, 0)
@@ -165,8 +165,8 @@ class GoalWidgetTest {
 
     /** Every state, at sizes from the smallest to a full row, on a plain wallpaper. */
     private fun sheet(name: String) {
-        val noAccess = WidgetContent.Message("Unscroll can't read your screen time. Tap to fix it.")
-        val noSetup = WidgetContent.Message("Tap to finish setting up Unscroll.")
+        val noAccess = WidgetContent.Message("Giantless can't read your screen time. Tap to fix it.")
+        val noSetup = WidgetContent.Message("Tap to finish setting up Giantless.")
         val longGoal = goal.copy(usedMs = 107 * min, goalMs = 705 * min, streak = 365)
         val rows = listOf(
             listOf(Shot(goal, 170, 170), Shot(nearGoal, 170, 170), Shot(overGoal, 170, 170), Shot(goal.copy(usedMs = 0), 170, 170)),

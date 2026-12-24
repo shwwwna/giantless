@@ -177,7 +177,7 @@ private fun BlockedContent(ui: BlockUi.Blocked, zone: TimeZone, clockNow: () -> 
         BlockReason.ALWAYS_BLOCKED -> "$app is blocked" to "You chose to block it completely. You can change that in Focus › App limits."
         BlockReason.GOAL_REACHED -> "You've hit today's goal" to "Distracting apps stay blocked until tomorrow."
         BlockReason.STRICT_GUARD -> "Locked during strict mode" to
-            "Unscroll's settings open again${untilText?.let { " at $it" } ?: " when strict mode ends"}."
+            "Giantless's settings open again${untilText?.let { " at $it" } ?: " when strict mode ends"}."
         BlockReason.SHORTS -> "Short videos are blocked" to "The rest of $app keeps working."
     }
     Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)

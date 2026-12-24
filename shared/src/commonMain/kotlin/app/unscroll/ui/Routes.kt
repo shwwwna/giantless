@@ -280,7 +280,7 @@ internal fun StatsRoute(graph: AppGraph) {
     val excluded = remember(rules) { graph.usage.defaultExcluded() + rules.filter { it.excludedFromGoal }.map { it.packageName } }
     val labels = remember(rules) { rules.associate { it.packageName to it.label } }
 
-    // Android keeps some history, so days Unscroll never scored (e.g. before it was installed) can still be shown.
+    // Android keeps some history, so days Giantless never scored (e.g. before it was installed) can still be shown.
     var history by remember { mutableStateOf<Map<LocalDate, UsageSummary>>(emptyMap()) }
     LaunchedEffect(today, byDate.keys) {
         val missing = (1..13).map { today.plusDays(-it) }.filter { it.toString() !in byDate && it !in history }
@@ -538,7 +538,7 @@ internal fun SettingsRoute(graph: AppGraph, nav: NavController, locked: LockedNo
                 scope.launch {
                     runCatching {
                         val json = graph.repo.exportJson()
-                        platform.shareFile("unscroll-export-${graph.clock.today()}.json", "application/json", json)
+                        platform.shareFile("giantless-export-${graph.clock.today()}.json", "application/json", json)
                     }.onFailure { exportFailed = true }
                 }
             },

@@ -49,7 +49,7 @@ import kotlinx.datetime.LocalDate
 
 /**
  * The blocker. Watches which app is in front, shows the block screen when the rules say so,
- * presses Back on Shorts and Reels screens, guards Unscroll's own settings pages in strict mode,
+ * presses Back on Shorts and Reels screens, guards Giantless's own settings pages in strict mode,
  * and hosts the floating capture button.
  */
 class GuardService : AccessibilityService() {
@@ -280,7 +280,7 @@ class GuardService : AccessibilityService() {
             graph.launch { graph.repo.incrementCounter(Counters.SHORTS_BLOCKED) }
             if (now - lastShortsToastAt > 30_000) {
                 lastShortsToastAt = now
-                Toast.makeText(this, "Short videos are blocked by Unscroll", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Short videos are blocked by Giantless", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -310,7 +310,7 @@ class GuardService : AccessibilityService() {
         }, 300)
     }
 
-    /** In strict mode, closes Settings and installer screens that mention Unscroll (app info, accessibility, uninstall). */
+    /** In strict mode, closes Settings and installer screens that mention Giantless (app info, accessibility, uninstall). */
     private fun runGuardCheck(pkg: String) {
         if (!graph.blocker.strictGuardActive()) return
         val root = rootInActiveWindow ?: return
@@ -348,7 +348,7 @@ class GuardService : AccessibilityService() {
                 setColor(0xFF0F766E.toInt())
             }
             elevation = dp(6).toFloat()
-            contentDescription = "Capture this screen for Unscroll. Hold to cancel."
+            contentDescription = "Capture this screen for Giantless. Hold to cancel."
         }
         val lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -458,7 +458,7 @@ class GuardService : AccessibilityService() {
     )
 
     companion object {
-        /** Settings and installer apps whose Unscroll pages are closed in strict mode. */
+        /** Settings and installer apps whose Giantless pages are closed in strict mode. */
         val GUARD_PACKAGES = setOf(
             "com.android.settings",
             "com.google.android.packageinstaller",

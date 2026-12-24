@@ -125,7 +125,7 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) {
                     Spacer(Modifier.width(Gaps.m))
                     Column(Modifier.weight(1f)) {
                         Text("Uninstall protection", style = MaterialTheme.typography.bodyLarge)
-                        Text("Unscroll can't be uninstalled until you turn this off", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("Giantless can't be uninstalled until you turn this off", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (state.permissions.deviceAdmin) {
                         TextButton(onClick = { if (locked) actions.showLocked() else actions.removeAdmin() }) { Text("Turn off") }
@@ -176,7 +176,7 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) {
             UCard {
                 SwitchRow(
                     "Protect strict mode",
-                    "While a strict session or schedule runs, Unscroll closes Android's settings pages for Unscroll so it can't be force-stopped, switched off or uninstalled.",
+                    "While a strict session or schedule runs, Giantless closes Android's settings pages for Giantless so it can't be force-stopped, switched off or uninstalled.",
                     s.strictGuard,
                 ) { v -> if (!v && locked) actions.showLocked() else actions.update { it.copy(strictGuard = v) } }
             }

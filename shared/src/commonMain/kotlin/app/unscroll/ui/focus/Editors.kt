@@ -121,11 +121,11 @@ fun ScheduleEditorRoute(graph: AppGraph, id: Long, onDone: () -> Unit) {
                     }
                 }
                 HorizontalDivider(Modifier.padding(vertical = Gaps.s))
-                // An all-day strict schedule would lock Unscroll's settings for good, so strict needs a gap.
+                // An all-day strict schedule would lock Giantless's settings for good, so strict needs a gap.
                 val canBeStrict = start != end
                 SwitchRow(
                     "Strict",
-                    if (canBeStrict) "Can't be skipped with coins, and Unscroll's settings are locked while it runs" else "Not available for all-day schedules",
+                    if (canBeStrict) "Can't be skipped with coins, and Giantless's settings are locked while it runs" else "Not available for all-day schedules",
                     strict && canBeStrict,
                     enabled = canBeStrict,
                 ) { strict = it }

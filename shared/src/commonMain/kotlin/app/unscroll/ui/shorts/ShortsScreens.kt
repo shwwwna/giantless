@@ -103,7 +103,7 @@ fun ShortsScreen(state: ShortsState, actions: ShortsActions) {
             contentPadding = PaddingValues(start = Gaps.screen, end = Gaps.screen, bottom = Gaps.xl),
             verticalArrangement = Arrangement.spacedBy(Gaps.m),
         ) {
-            if (!state.accessibilityOn) item { Banner("Needs the Unscroll accessibility service to see what's on screen.", "Turn on", actions.fixAccessibility) }
+            if (!state.accessibilityOn) item { Banner("Needs the Giantless accessibility service to see what's on screen.", "Turn on", actions.fixAccessibility) }
             item {
                 UCard(color = MaterialTheme.colorScheme.primaryContainer) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -112,7 +112,7 @@ fun ShortsScreen(state: ShortsState, actions: ShortsActions) {
                         Column(Modifier.weight(1f)) {
                             Text("Block short videos", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
                             Text(
-                                "Unscroll backs out of Shorts and Reels the moment they open. The rest of each app keeps working." +
+                                "Giantless backs out of Shorts and Reels the moment they open. The rest of each app keeps working." +
                                     if (state.blockedToday > 0) " Dodged today: ${state.blockedToday}." else "",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -155,7 +155,7 @@ fun ShortsScreen(state: ShortsState, actions: ShortsActions) {
                 }
             }
             item {
-                SectionHeader("Teach Unscroll a screen")
+                SectionHeader("Teach Giantless a screen")
                 UCard {
                     if (state.captureArmed) {
                         Text("Capture is on", style = MaterialTheme.typography.titleMedium)
@@ -212,7 +212,7 @@ fun ShortsScreen(state: ShortsState, actions: ShortsActions) {
         }
     }
     if (confirmReset) {
-        ConfirmDialog("Reset built-in rules?", "Restores the rules Unscroll ships with. Rules you added stay.", "Reset", actions.resetRules, { confirmReset = false })
+        ConfirmDialog("Reset built-in rules?", "Restores the rules Giantless ships with. Rules you added stay.", "Reset", actions.resetRules, { confirmReset = false })
     }
 }
 

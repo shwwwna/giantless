@@ -60,10 +60,10 @@ class GoalWidget : AppWidgetProvider() {
 
         private suspend fun load(app: UnscrollApplication): WidgetContent {
             val graph = app.graph
-            if (!graph.repo.settings().onboardingDone) return WidgetContent.Message("Tap to finish setting up Unscroll.")
+            if (!graph.repo.settings().onboardingDone) return WidgetContent.Message("Tap to finish setting up Giantless.")
             app.bridge.refreshPermissions()
             if (!app.bridge.permissions.value.usageAccess) {
-                return WidgetContent.Message("Unscroll can't read your screen time. Tap to fix it.")
+                return WidgetContent.Message("Giantless can't read your screen time. Tap to fix it.")
             }
             graph.evaluation.catchUp() // After midnight, yesterday's result can change the streak and lives.
             val today = graph.evaluation.todayUsage()

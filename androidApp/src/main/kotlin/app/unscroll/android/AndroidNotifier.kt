@@ -109,7 +109,7 @@ class AndroidNotifier(private val context: Context) : Notifier {
 
     override fun jarReminder(owedText: String, recipient: String) {
         val to = recipient.ifBlank { "whoever you chose" }
-        post(ID_JAR, base(CH_JAR, "Your jar: $owedText", "Pay $owedText to $to, then mark it paid in Unscroll.", ExternalDestination.REWARDS, ID_JAR))
+        post(ID_JAR, base(CH_JAR, "Your jar: $owedText", "Pay $owedText to $to, then mark it paid in Giantless.", ExternalDestination.REWARDS, ID_JAR))
     }
 
     override fun captureSaved(appLabel: String) =

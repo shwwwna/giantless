@@ -108,7 +108,7 @@ fun TodayScreen(state: TodayState, actions: TodayActions) {
             verticalArrangement = Arrangement.spacedBy(Gaps.m),
         ) {
             if (state.missingPermissions) {
-                item { Banner("Blocking is off until Unscroll has the permissions it needs.", "Fix", actions.fixPermissions) }
+                item { Banner("Blocking is off until Giantless has the permissions it needs.", "Fix", actions.fixPermissions) }
             }
             if (state.warmUp) {
                 item { Banner("Warm-up day: today doesn't count. Your first scored day starts at midnight.", null, {}, tone = MaterialTheme.colorScheme.secondaryContainer) }
@@ -125,7 +125,7 @@ fun TodayScreen(state: TodayState, actions: TodayActions) {
                 item {
                     Text(
                         when {
-                            state.usageError -> "Couldn't read your screen time. Unscroll tries again every minute."
+                            state.usageError -> "Couldn't read your screen time. Giantless tries again every minute."
                             state.loading -> "Loading…"
                             else -> "Nothing yet today."
                         },

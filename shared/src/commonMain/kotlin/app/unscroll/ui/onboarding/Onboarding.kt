@@ -285,7 +285,7 @@ private fun ColumnScope.WelcomeStep() {
         Modifier.size(88.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary).align(Alignment.CenterHorizontally),
         contentAlignment = Alignment.Center,
     ) { Icon(AppIcons.Zen, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(48.dp)) }
-    Text("Unscroll", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.CenterHorizontally))
+    Text("Giantless", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.CenterHorizontally))
     Text(
         "Less scrolling. More of everything else.",
         style = MaterialTheme.typography.titleMedium,
@@ -321,10 +321,10 @@ private fun UsageStep(granted: Boolean) {
     StepHeader(
         AppIcons.BarChart,
         "See your screen time",
-        "Unscroll reads Android's usage statistics to measure your screen time and score your days. Nothing leaves this phone.",
+        "Giantless reads Android's usage statistics to measure your screen time and score your days. Nothing leaves this phone.",
     )
     if (granted) Granted("Usage access is on") else Numbered(
-        listOf("Tap Grant access.", "Find Unscroll in the list.", "Turn on \"Permit usage access\".", "Come back here."),
+        listOf("Tap Grant access.", "Find Giantless in the list.", "Turn on \"Permit usage access\".", "Come back here."),
     )
 }
 
@@ -419,7 +419,7 @@ private fun ShortsStep(
     StepHeader(
         AppIcons.Video,
         "Block Shorts and Reels",
-        "Unscroll backs out of short-video feeds the moment they open. Messages, search and the rest of each app keep working.",
+        "Giantless backs out of short-video feeds the moment they open. Messages, search and the rest of each app keep working.",
     )
     UCard {
         SwitchRow("Block short videos", null, shortsOn, onChange = onShorts)
@@ -456,7 +456,7 @@ private fun ShortsStep(
         }
     }
     Text(
-        "Apps change their screens with updates. If something slips through, use the capture tool in Focus › Shorts & Reels to teach Unscroll the new screen.",
+        "Apps change their screens with updates. If something slips through, use the capture tool in Focus › Shorts & Reels to teach Giantless the new screen.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -467,13 +467,13 @@ private fun BlockingStep(granted: Boolean, sdkInt: Int, openAppInfo: () -> Unit)
     StepHeader(
         AppIcons.Shield,
         "Turn on blocking",
-        "Unscroll uses Android's accessibility service to see which app is open and to back out of Shorts and Reels. It only acts on apps you block, and sends nothing anywhere.",
+        "Giantless uses Android's accessibility service to see which app is open and to back out of Shorts and Reels. It only acts on apps you block, and sends nothing anywhere.",
     )
     if (granted) {
         Granted("Blocking is on")
         return
     }
-    Numbered(listOf("Tap Open settings.", "Open Installed apps (or Downloaded apps) and pick Unscroll.", "Turn it on and confirm.", "Come back here."))
+    Numbered(listOf("Tap Open settings.", "Open Installed apps (or Downloaded apps) and pick Giantless.", "Turn it on and confirm.", "Come back here."))
     if (sdkInt >= 33) {
         Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = MaterialTheme.shapes.large) {
             Column(Modifier.padding(Gaps.l), verticalArrangement = Arrangement.spacedBy(Gaps.s)) {
@@ -503,7 +503,7 @@ private fun ReliabilityStep(
         HorizontalDivider(Modifier.padding(vertical = Gaps.xs))
         OptionRow("Unrestricted battery", "Stops Android from putting the blocker to sleep", battery, onBattery)
         HorizontalDivider(Modifier.padding(vertical = Gaps.xs))
-        OptionRow("Uninstall protection", "Harder to delete Unscroll in a weak moment. Turn it off any time in Settings.", admin, onAdmin)
+        OptionRow("Uninstall protection", "Harder to delete Giantless in a weak moment. Turn it off any time in Settings.", admin, onAdmin)
     }
 }
 
@@ -532,7 +532,7 @@ private fun JarStep(
     StepHeader(
         AppIcons.Savings,
         "Put money on it?",
-        "Optional. Unscroll can't move money. When you miss your goal, it adds an amount to a jar and reminds you to pay it to whoever you choose.",
+        "Optional. Giantless can't move money. When you miss your goal, it adds an amount to a jar and reminds you to pay it to whoever you choose.",
     )
     UCard {
         SwitchRow("Use the honor jar", "Lives protect your streak, not the jar", on, onChange = onToggle)

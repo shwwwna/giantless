@@ -1,4 +1,4 @@
-# Unscroll design direction
+# Giantless design direction
 
 Drafted on 2026-12-08 from the shipped code and the antislop audit (`anti-slop/audit-001-2026-12-08.md`). Lines marked **(assumed)** are my reading of the intent. They are not confirmed yet. Correct them.
 
@@ -17,7 +17,7 @@ Dial: ENERGY 2 / RHYTHM 1 / MOTION 1
   - coin (amber): coins and the current tier
   - xp (violet): XP, levels and Shorts
   
-  This is the one thing that makes a screen look like Unscroll.
+  This is the one thing that makes a screen look like Giantless.
 
 ## Colour
 

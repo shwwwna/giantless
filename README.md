@@ -1,4 +1,4 @@
-# Unscroll
+# Giantless
 
 A personal, free screen-time app for Android. It blocks distracting apps, backs you out of Shorts and Reels inside apps, and turns staying under your daily goal into a game with streaks, XP, coins and weekly tiers.
 
@@ -6,7 +6,7 @@ No account, no ads, no tracking. The app has no internet permission, so your dat
 
 > **Status:** v0.1.2. It builds and its logic is covered by unit tests. Setup, the Today screen and the widget have been tried on an Android 16 emulator, but it has **not been run on a real phone**. Expect rough edges on first install. See [Not yet verified](#not-yet-verified).
 
-**[⬇ Download the latest APK](https://github.com/shwwwna/unscroll/releases/latest/download/Unscroll.apk)** · [All releases](https://github.com/shwwwna/unscroll/releases)
+**[⬇ Download the latest APK](https://github.com/shwwwna/giantless/releases/latest/download/Giantless.apk)** · [All releases](https://github.com/shwwwna/giantless/releases)
 
 ## Features
 
@@ -23,7 +23,7 @@ No account, no ads, no tracking. The app has no internet permission, so your dat
 - Before opening a limited app, you're asked why. It opens only after you pick or type a reason.
 - **Pause before opening:** a short breath (5 to 30 seconds) before an app you choose, then you decide. It never blocks the app. Coming back within 5 minutes doesn't pause you again. Settings can show a Bible verse (KJV) instead of the breathing prompt. Set it per app in Focus > App limits.
 - Breaks cost coins (5 min for 10 coins, 15 min for 25). Strict blocks can't be broken.
-- Strict mode protection: while a strict session or schedule runs, Unscroll closes Android's settings pages for Unscroll (app info, accessibility, uninstall), so it can't be switched off in a weak moment.
+- Strict mode protection: while a strict session or schedule runs, Giantless closes Android's settings pages for Giantless (app info, accessibility, uninstall), so it can't be switched off in a weak moment.
 - Optional uninstall protection (device admin with no policies).
 
 **Shorts and Reels**
@@ -38,42 +38,42 @@ No account, no ads, no tracking. The app has no internet permission, so your dat
 - Reward shop: rewards you define, bought with coins.
 
 **Honor jar (optional)**
-- Put money on your goal. Each missed day adds your stake to a jar, and ending a regular session early can add a fee. Unscroll never moves money: it reminds you to pay whoever you chose, and you mark it paid.
+- Put money on your goal. Each missed day adds your stake to a jar, and ending a regular session early can add a fee. Giantless never moves money: it reminds you to pay whoever you chose, and you mark it paid.
 
 ## Install
 
-1. On your phone, open the [download link](https://github.com/shwwwna/unscroll/releases/latest/download/Unscroll.apk) and open the downloaded file. Allow installing from that source when Android asks.
-2. Open Unscroll and follow the setup. It asks for:
+1. On your phone, open the [download link](https://github.com/shwwwna/giantless/releases/latest/download/Giantless.apk) and open the downloaded file. Allow installing from that source when Android asks.
+2. Open Giantless and follow the setup. It asks for:
    - **Usage access**: measures screen time.
    - **Accessibility service**: detects which app is open, blocks apps, and leaves Shorts and Reels screens.
    - **Notifications**: session timer, goal heads-up, daily results.
    - **Unrestricted battery**: stops Android from putting the blocker to sleep.
    - **Uninstall protection**: optional.
 3. **Android 13 and newer:** sideloaded apps can't turn on an accessibility service until you allow it. If the switch is greyed out or you see "Restricted setting":
-   open **Settings > Apps > Unscroll**, tap **⋮** (top right), choose **Allow restricted settings**, then turn on the service again.
+   open **Settings > Apps > Giantless**, tap **⋮** (top right), choose **Allow restricted settings**, then turn on the service again.
    If the switch still won't turn on, see [Accessibility won't turn on](#accessibility-wont-turn-on).
-4. On Xiaomi, Samsung, Oppo, Vivo and similar phones, also allow **Autostart** and turn off battery optimisation for Unscroll. Otherwise the phone may stop the blocker in the background.
+4. On Xiaomi, Samsung, Oppo, Vivo and similar phones, also allow **Autostart** and turn off battery optimisation for Giantless. Otherwise the phone may stop the blocker in the background.
 
 Your first day is a warm-up and isn't scored. Scoring starts at the next midnight.
 
 ## Home screen widget
 
-Press and hold an empty spot on the home screen, choose **Widgets**, then **Unscroll**, and add **Time left today**. It starts at 2×2. Press and hold it to stretch it wider.
+Press and hold an empty spot on the home screen, choose **Widgets**, then **Giantless**, and add **Time left today**. It starts at 2×2. Press and hold it to stretch it wider.
 
 - The ring fills as you use up today's goal. It turns amber at 80% and red when you go over.
 - Your streak and lives appear when there's room. On phones with tall home screen cells, such as Pixels, that's already the case at 2×2.
-- Tap it to open Unscroll on the Today screen.
+- Tap it to open Giantless on the Today screen.
 
-It updates every time you return to the home screen, which needs the accessibility service. Without the service, it updates when you leave Unscroll, and in the background whenever Android allows it: every 15 minutes at best.
+It updates every time you return to the home screen, which needs the accessibility service. Without the service, it updates when you leave Giantless, and in the background whenever Android allows it: every 15 minutes at best.
 
 ## Accessibility won't turn on
 
-1. Tap the Unscroll switch once (a "Restricted setting" dialog appears), then go to **Settings > Apps > Unscroll > ⋮ > Allow restricted settings**. The option only appears after that first attempt.
-2. Close Settings completely (swipe it out of recents), reopen it, and go to **Accessibility > Installed apps (or Downloaded apps) > Unscroll**.
+1. Tap the Giantless switch once (a "Restricted setting" dialog appears), then go to **Settings > Apps > Giantless > ⋮ > Allow restricted settings**. The option only appears after that first attempt.
+2. Close Settings completely (swipe it out of recents), reopen it, and go to **Accessibility > Installed apps (or Downloaded apps) > Giantless**.
 3. If the Allow button in the confirmation dialog does nothing, a screen-overlay app is interfering. Turn off overlays (Messenger bubbles, screen filters, floating tools) and retry.
-4. If it turns on and straight back off, or says "Not working": reboot once, then retry. Also exclude Unscroll from battery optimisation and allow Autostart.
+4. If it turns on and straight back off, or says "Not working": reboot once, then retry. Also exclude Giantless from battery optimisation and allow Autostart.
 5. Android 16 Advanced Protection blocks accessibility services that aren't accessibility tools. Turn it off for the setup.
-6. Last resort, from a computer with USB debugging on (this adds Unscroll to the enabled list; check the current value first so you don't overwrite other services):
+6. Last resort, from a computer with USB debugging on (this adds Giantless to the enabled list; check the current value first so you don't overwrite other services):
 
 ```bash
 adb shell appops set app.unscroll ACCESS_RESTRICTED_SETTINGS allow
@@ -108,19 +108,19 @@ Built-in rules (Focus > Shorts & Reels > Detection rules):
 
 These were taken from open-source blockers updated in late 2026. Apps rename their screens in updates, so a rule can stop working without warning. When one does, capture the screen and add a rule; **Reset** restores the built-in set. The Facebook rules rely on on-screen labels and work best with Facebook set to English.
 
-If a rule keeps matching after Back (for example a Shorts tab that is the app's first screen), Unscroll escalates to the home screen after three tries.
+If a rule keeps matching after Back (for example a Shorts tab that is the app's first screen), Giantless escalates to the home screen after three tries.
 
 ## If you lock yourself out
 
 Strict mode is meant to be hard to escape, but there is always a way out:
 - Strict sessions end on their own (90 minutes at most).
 - Strict schedules always have an end time. All-day schedules can't be strict.
-- Last resort: reboot into **safe mode** (on most phones, press and hold **Power off** on the power menu). Third-party accessibility services don't run in safe mode, so you can turn off uninstall protection or uninstall Unscroll from Settings.
+- Last resort: reboot into **safe mode** (on most phones, press and hold **Power off** on the power menu). Third-party accessibility services don't run in safe mode, so you can turn off uninstall protection or uninstall Giantless from Settings.
 
 ## Privacy
 
 - No `INTERNET` permission. Nothing is uploaded, and there is no analytics.
-- The accessibility service reads screen structure only to identify the app in front, look for the Shorts and Reels patterns above, and (in strict mode) check whether a Settings page mentions Unscroll. Nothing is stored except the result of a capture you start yourself.
+- The accessibility service reads screen structure only to identify the app in front, look for the Shorts and Reels patterns above, and (in strict mode) check whether a Settings page mentions Giantless. Nothing is stored except the result of a capture you start yourself.
 - All data lives in a local database. **Settings > Export my data** produces a JSON file you can share or keep.
 - Android cloud backup is off.
 
