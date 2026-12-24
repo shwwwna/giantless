@@ -21,6 +21,10 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # A release can't be taken back from phones that installed it, so nothing is published if a test fails.
+      - name: Run tests
+        run: ./gradlew :shared:testDebugUnitTest :androidApp:testFullDebugUnitTest :androidApp:testBankDebugUnitTest
+
       - name: Set up signing
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}

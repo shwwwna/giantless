@@ -33,7 +33,7 @@ It's the same app: install either one over the other and your streak, coins and 
 - Before opening a limited app, you're asked why. It opens only after you pick or type a reason.
 - **Pause before opening:** a short breath (5 to 30 seconds) before an app you choose, then you decide. It never blocks the app. Coming back within 5 minutes doesn't pause you again. Settings can show a Bible verse (KJV) instead of the breathing prompt. Set it per app in Focus > App limits.
 - Breaks cost coins (5 min for 10 coins, 15 min for 25). Strict blocks can't be broken.
-- Strict mode protection: while a strict session or schedule runs, Giantless closes Android's settings pages for Giantless (app info, accessibility, uninstall), so it can't be switched off in a weak moment.
+- Strict mode protection: while a strict session or schedule runs, Giantless closes Android's settings pages for Giantless (app info, accessibility, uninstall), so it can't be switched off in a weak moment. Its own settings that would weaken blocking, including Shorts and Reels rules, are locked too.
 - Optional uninstall protection (device admin with no policies).
 
 **Shorts and Reels**
@@ -148,14 +148,25 @@ Strict mode is meant to be hard to escape, but there is always a way out:
 - The bank-friendly version has no accessibility service. It only reads Android's usage history: which app was opened, and when.
 - In the normal version, the accessibility service reads screen structure only to identify the app in front, look for the Shorts and Reels patterns above, and (in strict mode) check whether a Settings page mentions Giantless. Nothing is stored except the result of a capture you start yourself.
 - All data lives in a local database. **Settings > Export my data** produces a JSON file you can share or keep.
+- The export isn't encrypted. It contains which apps you use and for how long, so be careful where you share it.
 - Android cloud backup is off.
+
+## Moving to a new phone
+
+Android doesn't back up Giantless, so take your data with you:
+
+1. On the old phone, use **Settings > Export my data** and send the file to the new one.
+2. On the new phone, install Giantless and finish the setup.
+3. Open **Settings > Restore an export** and choose the file.
+
+It replaces everything in Giantless on the new phone. Exports from v0.1.3 and earlier don't contain schedules or Shorts rules, so those stay as they are.
 
 ## Build from source
 
 Requirements: JDK 17 or newer, Android SDK with platform 36 (`ANDROID_HOME` or `local.properties` with `sdk.dir`).
 
 ```bash
-./gradlew :shared:testDebugUnitTest       # unit tests for the engines (56 tests)
+./gradlew :shared:testDebugUnitTest       # unit tests for the engines
 ./gradlew :androidApp:assembleRelease     # both APKs, in androidApp/build/outputs/apk/{full,bank}/release/
 ./gradlew :androidApp:testFullDebugUnitTest :androidApp:testBankDebugUnitTest   # blocking, migration, and every screen and the widget rendered to androidApp/build/screenshots/ (Robolectric)
 ```
@@ -171,7 +182,7 @@ keyAlias=unscroll
 keyPassword=...
 ```
 
-Both files are git-ignored. Keep them somewhere safe: without them, a new build can't be installed over the current one, and you'd have to uninstall first, which deletes your streak and history (export your data before you do). Without `keystore.properties`, release builds fall back to the debug key.
+Both files are git-ignored. Keep them somewhere safe: without them, a new build can't be installed over the current one, and you'd have to uninstall first, which deletes your streak and history ([export your data](#moving-to-a-new-phone) before you do, and restore it afterwards). Without `keystore.properties`, release builds fall back to the debug key.
 
 ## Project layout
 
@@ -181,7 +192,7 @@ Kotlin Multiplatform with an Android target. The shared module has no Android-on
 shared/src/commonMain/kotlin/app/unscroll/
   domain/      Pure logic with unit tests: usage calculation, block decisions, schedules, game rules, Shorts matching
   data/        Room database (entities, DAOs, repository)
-  service/     Day scoring, sessions, the live blocking snapshot
+  service/     Day scoring, sessions, the live blocking snapshot, restoring exports
   platform/    Interfaces the OS layer implements (permissions, usage, notifications)
   ui/          Compose Multiplatform screens and navigation
 shared/src/androidMain/   Database factory
@@ -208,7 +219,8 @@ Everything here builds and passes its unit tests, but these parts need a real ph
 - Whether your bank accepts the bank-friendly version. Banks don't publish what they check.
 - The pause screen: that it appears before the app can be used, and that **Open** returns you to the exact message or post you tapped, not just to the app.
 - The Shorts and Reels rules against the current versions of YouTube, Instagram, Facebook and Snapchat.
-- The strict-mode guard on your phone's Settings app, which differs by manufacturer.
+- The strict-mode guard on your phone's Settings app, which differs by manufacturer. Giantless asks the phone which apps show its settings pages, but this was only tested in code.
+- Choosing a file in **Restore an export**. Reading and restoring the data is tested; Android's file picker is not.
 - Background reliability (session completion, daily scoring, reminders) under aggressive battery savers.
 - The widget on your phone's own home screen app. It was tried on Android 16's standard one, and others size widgets differently.
 - Dialogs (such as the reward picker), which the screenshot test cannot render: Compose dialogs never settle under Robolectric. Every other screen is rendered by `:androidApp:testFullDebugUnitTest`.
@@ -220,6 +232,8 @@ If something misbehaves, the most likely fixes are: allow restricted settings (A
 Icons: Material Icons, round style (Apache License 2.0). Inspired by the general idea of gamified screen-time apps; all code, names and design here are original.
 
 ### Publishing a release
+
+Every push runs all tests on GitHub Actions. A release runs them again first, and publishes nothing if one fails.
 
 Pushing a version tag builds a signed APK on GitHub Actions and publishes it as a release; the download links above then point at it.
 

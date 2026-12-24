@@ -1,0 +1,43 @@
+# Builds the app and runs every test on each push to a branch and each pull request.
+name: Test
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Run tests
+        run: ./gradlew --continue :shared:testDebugUnitTest :androidApp:testFullDebugUnitTest :androidApp:testBankDebugUnitTest
+
+      - name: Build APKs
+        run: ./gradlew :androidApp:assembleDebug
+
+      # Screenshots of every screen, and the reports of failed tests.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: |
+            androidApp/build/screenshots/
+            */build/reports/tests/
+          if-no-files-found: ignore
