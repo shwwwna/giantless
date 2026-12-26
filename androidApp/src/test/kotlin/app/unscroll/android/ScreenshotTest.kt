@@ -390,7 +390,7 @@ class ScreenshotTest {
                 permissions = PermissionState(usageAccess = true, accessibility = true, notifications = true),
                 distractingCount = 5,
                 excludedCount = 2,
-                versionName = "0.1.3",
+                versionName = "0.1.4",
             ),
             SettingsActions(),
         )
@@ -426,7 +426,7 @@ class ScreenshotTest {
             SettingsState(
                 settings = SettingsEntity(onboardingDone = true),
                 permissions = PermissionState(usageAccess = true, overlay = true, accessibilityOffered = false),
-                versionName = "0.1.3-bank",
+                versionName = "0.1.4-bank",
             ),
             SettingsActions(),
         )

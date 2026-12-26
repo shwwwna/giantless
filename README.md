@@ -10,7 +10,7 @@ A personal, free screen-time app for Android. It blocks distracting apps, backs 
 
 No account, no ads, no tracking. The app has no internet permission, so your data cannot leave the phone.
 
-> **Status:** v0.1.3. It builds and its logic is covered by unit tests. Setup, the Today screen and the widget have been tried on an Android 16 emulator, and updating, blocking and pausing on an Android 14 one, all before the current design. It has **not been run on a real phone**. Expect rough edges on first install. See [Not yet verified](#not-yet-verified).
+> **Status:** v0.1.4. It builds and its logic is covered by unit tests. Setup, the Today screen and the widget have been tried on an Android 16 emulator, and updating, blocking and pausing on an Android 14 one, all before the current design. It has **not been run on a real phone**. Expect rough edges on first install. See [Not yet verified](#not-yet-verified).
 
 **Pick one download:**
 
@@ -245,7 +245,7 @@ Every push runs all tests on GitHub Actions. A release runs them again first, an
 Pushing a version tag builds a signed APK on GitHub Actions and publishes it as a release; the download links above then point at it.
 
 ```bash
-git tag v0.1.3 && git push origin v0.1.3
+git tag v0.1.4 && git push origin v0.1.4
 ```
 
 Or create the tag on GitHub's **Releases > Draft a new release** page. The APKs appear on the release a few minutes later.
