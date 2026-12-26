@@ -160,7 +160,8 @@ private fun rememberTodayState(graph: AppGraph): TodayState {
     val rules by repo.appRules.collectAsState(emptyList())
     val jar by repo.jarEntries.collectAsState(emptyList())
     val perms by graph.platform.permissions.collectAsState()
-    val now by rememberNow(graph.clock::nowMillis, 1_000)
+    // Every second only while there's a countdown to show.
+    val now by rememberNow(graph.clock::nowMillis, if (session != null) 1_000 else MINUTE_MS)
     val today = dateOf(now, graph.clock.zone())
     val shortsBlocked by remember(today) { repo.counterTodayFlow(Counters.SHORTS_BLOCKED) }.collectAsState(0)
     val usageLoad = rememberTodayUsage(graph, settings.dailyGoalMinutes to rules.filter { it.excludedFromGoal }.map { it.packageName })
@@ -279,7 +280,7 @@ internal fun StatsRoute(graph: AppGraph) {
     val profile by repo.profile.collectAsState(ProfileEntity())
     val days by repo.recentDays.collectAsState(emptyList())
     val rules by repo.appRules.collectAsState(emptyList())
-    val usageLoad = rememberTodayUsage(graph, settings.dailyGoalMinutes)
+    val usageLoad = rememberTodayUsage(graph, settings.dailyGoalMinutes to rules.filter { it.excludedFromGoal }.map { it.packageName })
     val usage = usageLoad.usage
     val zone = graph.clock.zone()
     val today = usage?.date ?: graph.clock.today()
