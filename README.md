@@ -1,10 +1,16 @@
+<img src="docs/icon.svg" width="96" alt="">
+
 # Giantless
 
 A personal, free screen-time app for Android. It blocks distracting apps, backs you out of Shorts and Reels inside apps, and turns staying under your daily goal into a game with streaks, XP, coins and weekly tiers.
 
+Your screen time is a giant. Stay under your goal and it sleeps, and trees grow on it as your streak gets longer. Go over, and it wakes.
+
+![The Today screen with the giant asleep, stirring and awake, and the screen that blocks an app](docs/screens.png)
+
 No account, no ads, no tracking. The app has no internet permission, so your data cannot leave the phone.
 
-> **Status:** v0.1.3. It builds and its logic is covered by unit tests. Setup, the Today screen and the widget have been tried on an Android 16 emulator, and updating, blocking and pausing on an Android 14 one, but it has **not been run on a real phone**. Expect rough edges on first install. See [Not yet verified](#not-yet-verified).
+> **Status:** v0.1.3. It builds and its logic is covered by unit tests. Setup, the Today screen and the widget have been tried on an Android 16 emulator, and updating, blocking and pausing on an Android 14 one, all before the current design. It has **not been run on a real phone**. Expect rough edges on first install. See [Not yet verified](#not-yet-verified).
 
 **Pick one download:**
 
@@ -85,7 +91,7 @@ The bank-friendly version notices an app up to half a second after it opens, and
 
 Press and hold an empty spot on the home screen, choose **Widgets**, then **Giantless**, and add **Time left today**. It starts at 2×2. Press and hold it to stretch it wider.
 
-- The ring fills as you use up today's goal. It turns amber at 80% and red when you go over.
+- The giant rises as you use up today's goal. It stirs at 80% and wakes when you go over, and the sky changes with it.
 - Your streak and lives appear when there's room. On phones with tall home screen cells, such as Pixels, that's already the case at 2×2.
 - Tap it to open Giantless on the Today screen.
 
@@ -194,7 +200,7 @@ shared/src/commonMain/kotlin/app/unscroll/
   data/        Room database (entities, DAOs, repository)
   service/     Day scoring, sessions, the live blocking snapshot, restoring exports
   platform/    Interfaces the OS layer implements (permissions, usage, notifications)
-  ui/          Compose Multiplatform screens and navigation
+  ui/          Compose Multiplatform screens and navigation (ui/giant draws the giant; see DESIGN.md)
 shared/src/androidMain/   Database factory
 androidApp/src/main/kotlin/app/unscroll/android/
   AppGate.kt                What happens when an app opens: allow, block or pause
@@ -215,6 +221,7 @@ The `full` and `bank` flavors differ only in the manifest: `androidApp/src/bank`
 ## Not yet verified
 
 Everything here builds and passes its unit tests, but these parts need a real phone to confirm:
+- The current design: every screen, the icon and the widget were checked as rendered images, not on a phone. That includes how the giant moves and breathes.
 - Foreground-app detection and the block screen on your Android version and phone brand.
 - Whether your bank accepts the bank-friendly version. Banks don't publish what they check.
 - The pause screen: that it appears before the app can be used, and that **Open** returns you to the exact message or post you tapped, not just to the app.
@@ -229,7 +236,7 @@ If something misbehaves, the most likely fixes are: allow restricted settings (A
 
 ## Credits
 
-Icons: Material Icons, round style (Apache License 2.0). Inspired by the general idea of gamified screen-time apps; all code, names and design here are original.
+Icons: Material Icons, round style (Apache License 2.0). Fonts: [Unbounded](docs/fonts/OFL-unbounded.txt) and [Figtree](docs/fonts/OFL-figtree.txt) (SIL Open Font License 1.1). Inspired by the general idea of gamified screen-time apps; all code, names and design here are original.
 
 ### Publishing a release
 
