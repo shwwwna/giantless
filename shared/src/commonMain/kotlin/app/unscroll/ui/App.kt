@@ -1,8 +1,8 @@
 package app.unscroll.ui
 
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -14,6 +14,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -27,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -40,11 +42,16 @@ import app.unscroll.ExternalDestination
 import app.unscroll.data.SettingsEntity
 import app.unscroll.ui.components.LocalIs24h
 import app.unscroll.ui.components.LocalPlatform
+import app.unscroll.ui.components.LocalSystemBars
+import app.unscroll.ui.components.SystemBarIcons
+import app.unscroll.ui.components.SystemBars
 import app.unscroll.ui.focus.LimitEditorRoute
 import app.unscroll.ui.focus.ScheduleEditorRoute
 import app.unscroll.ui.onboarding.OnboardingRoute
 import app.unscroll.ui.shorts.ShortsRuleEditorRoute
 import app.unscroll.ui.theme.AppIcons
+import app.unscroll.ui.theme.LocalScene
+import app.unscroll.ui.theme.OnGround
 import app.unscroll.ui.theme.UnscrollTheme
 import kotlinx.serialization.Serializable
 
@@ -73,10 +80,10 @@ private val Tabs = listOf(
 
 /** Root of the app UI: onboarding until it's done, then the tabbed app. */
 @Composable
-fun UnscrollApp(graph: AppGraph) {
+fun UnscrollApp(graph: AppGraph, bars: SystemBarIcons? = null) {
     val settings: SettingsEntity? by graph.repo.settings.collectAsState(initial = null)
     UnscrollTheme {
-        CompositionLocalProvider(LocalPlatform provides graph.platform, LocalIs24h provides graph.platform.is24Hour) {
+        CompositionLocalProvider(LocalPlatform provides graph.platform, LocalIs24h provides graph.platform.is24Hour, LocalSystemBars provides bars) {
             val s = settings
             when {
                 s == null -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
@@ -100,6 +107,8 @@ private fun MainNav(graph: AppGraph) {
     val showBar = Tabs.any { dest?.hasRoute(it.route::class) == true }
     val locked = remember { LockedNotice() }
     ForegroundChores(graph)
+    // The tab bar is the ground in both modes. Other pages follow the theme.
+    if (showBar) SystemBars(lightNavigation = true)
 
     LaunchedEffect(Unit) {
         graph.externalNav.collect { d ->
@@ -115,19 +124,27 @@ private fun MainNav(graph: AppGraph) {
         }
     }
 
+    val won by graph.sessions.won.collectAsState()
     Scaffold(
+        // The win covers all of this, for screen readers too.
+        modifier = if (won != null) Modifier.clearAndSetSemantics { } else Modifier,
         bottomBar = {
             if (showBar) {
-                NavigationBar {
+                OnGround { NavigationBar(containerColor = LocalScene.current.bar) {
                     Tabs.forEach { t ->
                         NavigationBarItem(
                             selected = dest?.hasRoute(t.route::class) == true,
                             onClick = { nav.switchTab(t.route) },
                             icon = { Icon(t.icon, contentDescription = null) },
                             label = { Text(t.label) },
+                            colors = NavigationBarItemDefaults.colors(
+                                indicatorColor = LocalScene.current.cloak,
+                                selectedIconColor = LocalScene.current.onCloak,
+                                selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                            ),
                         )
                     }
-                }
+                } }
             }
         },
         contentWindowInsets = WindowInsets(0),
@@ -158,6 +175,8 @@ private fun MainNav(graph: AppGraph) {
             composable<ExcludedDest> { ExcludedRoute(graph, nav) }
         }
     }
+
+    won?.let { WonRoute(graph, it) }
 
     locked.message?.let { msg ->
         AlertDialog(

@@ -19,8 +19,8 @@ android {
         applicationId = "app.unscroll"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 4
-        versionName = "0.1.3"
+        versionCode = 5
+        versionName = "0.1.4"
     }
 
     // Same app, ID and signing key, so either can be installed over the other without losing data.

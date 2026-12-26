@@ -10,6 +10,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.navigation.NavController
 import app.unscroll.AppGraph
 import app.unscroll.core.MINUTE_MS
@@ -46,6 +48,7 @@ import app.unscroll.service.RestoreState
 import app.unscroll.service.TodayUsage
 import app.unscroll.ui.apps.AppMultiPicker
 import app.unscroll.ui.apps.AppSinglePicker
+import app.unscroll.ui.block.WonPage
 import app.unscroll.ui.components.LoadingScreen
 import app.unscroll.ui.components.LocalIs24h
 import app.unscroll.ui.components.launch
@@ -61,6 +64,7 @@ import app.unscroll.ui.rewards.JarUi
 import app.unscroll.ui.rewards.RewardsActions
 import app.unscroll.ui.rewards.RewardsScreen
 import app.unscroll.ui.rewards.RewardsState
+import app.unscroll.ui.scene.rememberAppFace
 import app.unscroll.ui.settings.SettingsActions
 import app.unscroll.ui.settings.SettingsScreen
 import app.unscroll.ui.settings.SettingsState
@@ -151,6 +155,29 @@ private fun SessionCompleter(graph: AppGraph, session: SessionEntity?) {
     }
 }
 
+/** Covers the app once after a focus session that ran to its end. */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+internal fun WonRoute(graph: AppGraph, session: SessionEntity) {
+    val rules by graph.repo.appRules.collectAsState(emptyList())
+    val done: () -> Unit = { graph.sessions.won.value = null }
+    // The giant that was kept out: the first of the blocked apps that is on this phone.
+    val chosen = csvToSet(session.packagesCsv)
+    val blocked = rules.filter { if (chosen != null) it.packageName in chosen else it.distracting }.sortedBy { it.label.lowercase() }.firstOrNull { graph.platform.isInstalled(it.packageName) }
+    BackHandler(onBack = done)
+    WonPage(
+        minutes = session.plannedMinutes,
+        xp = session.xp,
+        coins = session.coins,
+        face = blocked?.let { rememberAppFace(it.packageName, it.label) },
+        again = {
+            done()
+            graph.launch { graph.sessions.start(session.plannedMinutes, session.strict, csvToSet(session.packagesCsv)) }
+        },
+        done = done,
+    )
+}
+
 @Composable
 private fun rememberTodayState(graph: AppGraph): TodayState {
     val repo = graph.repo
@@ -160,7 +187,8 @@ private fun rememberTodayState(graph: AppGraph): TodayState {
     val rules by repo.appRules.collectAsState(emptyList())
     val jar by repo.jarEntries.collectAsState(emptyList())
     val perms by graph.platform.permissions.collectAsState()
-    val now by rememberNow(graph.clock::nowMillis, 1_000)
+    // Every second only while there's a countdown to show.
+    val now by rememberNow(graph.clock::nowMillis, if (session != null) 1_000 else MINUTE_MS)
     val today = dateOf(now, graph.clock.zone())
     val shortsBlocked by remember(today) { repo.counterTodayFlow(Counters.SHORTS_BLOCKED) }.collectAsState(0)
     val usageLoad = rememberTodayUsage(graph, settings.dailyGoalMinutes to rules.filter { it.excludedFromGoal }.map { it.packageName })
@@ -279,7 +307,7 @@ internal fun StatsRoute(graph: AppGraph) {
     val profile by repo.profile.collectAsState(ProfileEntity())
     val days by repo.recentDays.collectAsState(emptyList())
     val rules by repo.appRules.collectAsState(emptyList())
-    val usageLoad = rememberTodayUsage(graph, settings.dailyGoalMinutes)
+    val usageLoad = rememberTodayUsage(graph, settings.dailyGoalMinutes to rules.filter { it.excludedFromGoal }.map { it.packageName })
     val usage = usageLoad.usage
     val zone = graph.clock.zone()
     val today = usage?.date ?: graph.clock.today()
@@ -365,7 +393,8 @@ internal fun StatsRoute(graph: AppGraph) {
             selected = selected,
             detail = detail,
             weekAvgMs = avg(1..7),
-            prevWeekAvgMs = avg(8..14),
+            weekDays = (1..7).count { msFor(today.plusDays(-it)) != null },
+        prevWeekAvgMs = avg(8..14),
             streak = profile.streak,
             bestStreak = profile.bestStreak,
             sessionsThisWeek = finished.size,

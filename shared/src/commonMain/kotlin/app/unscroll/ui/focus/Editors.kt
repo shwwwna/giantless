@@ -13,7 +13,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -32,6 +31,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.unit.dp
 import app.unscroll.AppGraph
 import app.unscroll.core.formatMinutes
@@ -41,11 +41,13 @@ import app.unscroll.data.ScheduleEntity
 import app.unscroll.data.csvToSet
 import app.unscroll.domain.block.Schedules
 import app.unscroll.ui.apps.AppMultiPicker
+import app.unscroll.ui.components.ActionButton
 import app.unscroll.ui.components.AppIcon
 import app.unscroll.ui.components.ConfirmDialog
 import app.unscroll.ui.components.DayChips
 import app.unscroll.ui.components.ScreenScaffold
 import app.unscroll.ui.components.Stepper
+import app.unscroll.ui.components.StepperRow
 import app.unscroll.ui.components.SwitchRow
 import app.unscroll.ui.components.TimeField
 import app.unscroll.ui.components.UCard
@@ -54,7 +56,9 @@ import app.unscroll.ui.theme.Gaps
 
 @Composable
 fun ScheduleEditorRoute(graph: AppGraph, id: Long, onDone: () -> Unit) {
-    var loaded by remember { mutableStateOf(id == 0L) }
+    // Saved, like the fields: turning the phone must not load the schedule again over unsaved edits.
+    var loaded by rememberSaveable { mutableStateOf(id == 0L) }
+    var enabled by rememberSaveable { mutableStateOf(true) }
     var name by rememberSaveable { mutableStateOf("Bedtime") }
     var days by rememberSaveable { mutableIntStateOf(Schedules.EVERY_DAY) }
     var start by rememberSaveable { mutableIntStateOf(22 * 60) }
@@ -66,9 +70,9 @@ fun ScheduleEditorRoute(graph: AppGraph, id: Long, onDone: () -> Unit) {
     var confirmDelete by remember { mutableStateOf(false) }
 
     LaunchedEffect(id) {
-        if (id != 0L) {
+        if (!loaded) {
             graph.repo.schedule(id)?.let { s ->
-                name = s.name; days = s.daysMask; start = s.startMinute; end = s.endMinute; strict = s.strict
+                name = s.name; days = s.daysMask; start = s.startMinute; end = s.endMinute; strict = s.strict; enabled = s.enabled
                 val pk = csvToSet(s.packagesCsv)
                 useDistracting = pk == null
                 custom = pk?.toList().orEmpty()
@@ -77,6 +81,7 @@ fun ScheduleEditorRoute(graph: AppGraph, id: Long, onDone: () -> Unit) {
         }
     }
     if (picking) {
+        BackHandler { picking = false }
         AppMultiPicker(graph, "Apps to block", custom.toSet(), onBack = { picking = false }) { sel ->
             custom = sel.keys.toList()
             picking = false
@@ -131,7 +136,8 @@ fun ScheduleEditorRoute(graph: AppGraph, id: Long, onDone: () -> Unit) {
                     enabled = canBeStrict,
                 ) { strict = it }
             }
-            Button(
+            ActionButton(
+                "Save schedule",
                 onClick = {
                     val entity = ScheduleEntity(
                         id = id,
@@ -140,7 +146,8 @@ fun ScheduleEditorRoute(graph: AppGraph, id: Long, onDone: () -> Unit) {
                         startMinute = start,
                         endMinute = end,
                         strict = strict && start != end,
-                        enabled = true,
+                        // A schedule that was switched off stays off.
+                        enabled = enabled,
                         packagesCsv = if (useDistracting) "" else custom.joinToString(","),
                     )
                     graph.launch { graph.repo.saveSchedule(entity) }
@@ -148,7 +155,7 @@ fun ScheduleEditorRoute(graph: AppGraph, id: Long, onDone: () -> Unit) {
                 },
                 enabled = days != 0 && (useDistracting || custom.isNotEmpty()),
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Save schedule") }
+            )
         }
     }
     if (confirmDelete) {
@@ -162,7 +169,7 @@ fun ScheduleEditorRoute(graph: AppGraph, id: Long, onDone: () -> Unit) {
 @Composable
 fun LimitEditorRoute(graph: AppGraph, packageName: String, onDone: () -> Unit) {
     val label = remember(packageName) { graph.platform.appLabel(packageName) }
-    var loaded by remember { mutableStateOf(false) }
+    var loaded by rememberSaveable { mutableStateOf(false) }
     var always by rememberSaveable { mutableStateOf(false) }
     var dailyOn by rememberSaveable { mutableStateOf(false) }
     var daily by rememberSaveable { mutableIntStateOf(30) }
@@ -172,6 +179,7 @@ fun LimitEditorRoute(graph: AppGraph, packageName: String, onDone: () -> Unit) {
     var pauseOn by rememberSaveable { mutableStateOf(false) }
     var pause by rememberSaveable { mutableIntStateOf(10) }
     LaunchedEffect(packageName) {
+        if (loaded) return@LaunchedEffect
         graph.repo.appRule(packageName)?.let { r ->
             always = r.alwaysBlocked
             dailyOn = r.dailyLimitMinutes != null; daily = r.dailyLimitMinutes ?: 30
@@ -198,9 +206,7 @@ fun LimitEditorRoute(graph: AppGraph, packageName: String, onDone: () -> Unit) {
             UCard {
                 SwitchRow("Pause before opening", "Take a breath first, then choose. Never blocks the app.", pauseOn, enabled = !always) { pauseOn = it }
                 if (pauseOn && !always) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                        Stepper(pause, { pause = it }, 5..30, 5) { "$it sec" }
-                    }
+                    StepperRow("Length") { Stepper(pause, { pause = it }, 5..30, 5) { "$it sec" } }
                 }
             }
             UCard {
@@ -209,25 +215,18 @@ fun LimitEditorRoute(graph: AppGraph, packageName: String, onDone: () -> Unit) {
             UCard {
                 SwitchRow("Daily time limit", "Blocked for the rest of the day once used up", dailyOn, enabled = !always) { dailyOn = it }
                 if (dailyOn && !always) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                        Stepper(daily, { daily = it }, 5..480, 5) { formatMinutes(it) }
-                    }
+                    StepperRow("Time a day") { Stepper(daily, { daily = it }, 5..480, 5) { formatMinutes(it) } }
                 }
             }
             UCard {
                 SwitchRow("Limit opens", "Ask for your intention each time, with a set number of opens per day", opensOn, enabled = !always) { opensOn = it }
                 if (opensOn && !always) {
-                    Text("Opens per day", style = MaterialTheme.typography.labelLarge)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                        Stepper(opens, { opens = it }, 1..30) { "$it" }
-                    }
-                    Text("Minutes per open", style = MaterialTheme.typography.labelLarge)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                        Stepper(perOpen, { perOpen = it }, 1..120) { formatMinutes(it) }
-                    }
+                    StepperRow("Opens a day") { Stepper(opens, { opens = it }, 1..30) { "$it" } }
+                    StepperRow("Time per open") { Stepper(perOpen, { perOpen = it }, 1..120) { formatMinutes(it) } }
                 }
             }
-            Button(
+            ActionButton(
+                "Save",
                 onClick = {
                     graph.launch {
                         graph.repo.updateAppRule(packageName, label) {
@@ -243,7 +242,7 @@ fun LimitEditorRoute(graph: AppGraph, packageName: String, onDone: () -> Unit) {
                     onDone()
                 },
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Save") }
+            )
             OutlinedButton(onClick = { graph.launch { graph.repo.clearLimits(packageName) }; onDone() }, modifier = Modifier.fillMaxWidth()) {
                 Text("Remove all limits")
             }

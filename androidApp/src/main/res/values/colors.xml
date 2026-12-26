@@ -1,17 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#0F766E</color>
-    <color name="window_light">#F6FAF9</color>
-    <color name="window_dark">#0E1514</color>
+    <!-- The accent of notifications: the hero's cloak, a shade darker so it reads on white. -->
+    <color name="brand">#D94A12</color>
+    <!-- Shown for a moment while the app starts: the theme backgrounds in Theme.kt. -->
+    <color name="window_light">#F2F6FA</color>
+    <color name="window_dark">#0C1A30</color>
 
-    <!-- Home screen widget. The launcher draws it, so it can't read the Compose theme: keep these equal to Theme.kt. -->
-    <color name="widget_card">#FFFFFF</color>
-    <color name="widget_text">#171D1B</color>
-    <color name="widget_text_muted">#3F4946</color>
-    <color name="widget_track">#E3EAE7</color>
-    <color name="widget_primary">#0E7A6D</color>
-    <color name="widget_warn">#E08600</color>
-    <color name="widget_bad">#DC2626</color>
-    <color name="widget_flame">#F26B1D</color>
-    <color name="widget_heart">#E5395B</color>
+    <!-- Home screen widget. The launcher draws it, so it can't read the Compose theme: keep these equal to DayScene in Theme.kt. -->
+    <color name="widget_sky">#8FC6EA</color>
+    <color name="widget_sky_low">#FDEBCB</color>
+    <color name="widget_sky_close">#F5A94F</color>
+    <color name="widget_sky_close_low">#FFE3A8</color>
+    <color name="widget_sky_over">#1B2452</color>
+    <color name="widget_sky_over_low">#A2527A</color>
+    <color name="widget_text">#0E1F38</color>
+    <color name="widget_ground">#12294A</color>
 </resources>

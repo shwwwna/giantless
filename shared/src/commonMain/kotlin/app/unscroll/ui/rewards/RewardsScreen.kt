@@ -3,21 +3,17 @@ package app.unscroll.ui.rewards
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -33,9 +29,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.unscroll.data.JarEntryEntity
@@ -46,16 +42,21 @@ import app.unscroll.domain.game.GameRules
 import app.unscroll.domain.game.Levels
 import app.unscroll.domain.game.Tier
 import app.unscroll.domain.game.TierEngine
+import app.unscroll.ui.components.ActionButton
 import app.unscroll.ui.components.ConfirmDialog
 import app.unscroll.ui.components.EmptyState
+import app.unscroll.ui.components.GroundPage
 import app.unscroll.ui.components.Pill
-import app.unscroll.ui.components.ScreenScaffold
 import app.unscroll.ui.components.SectionHeader
 import app.unscroll.ui.components.ThinProgress
 import app.unscroll.ui.components.UCard
+import app.unscroll.ui.components.section
+import app.unscroll.ui.scene.SceneHeader
 import app.unscroll.ui.theme.AppIcons
 import app.unscroll.ui.theme.Gaps
 import app.unscroll.ui.theme.LocalGameColors
+import app.unscroll.ui.theme.LocalScene
+import app.unscroll.ui.theme.headingStyle
 
 data class JarUi(
     val enabled: Boolean,
@@ -88,100 +89,92 @@ data class RewardsActions(
 
 @Composable
 fun RewardsScreen(state: RewardsState, actions: RewardsActions) {
-    val game = LocalGameColors.current
     var editing by remember { mutableStateOf<RewardEntity?>(null) }
     var redeeming by remember { mutableStateOf<RewardEntity?>(null) }
     var showAllJar by rememberSaveable { mutableStateOf(false) }
-    ScreenScaffold(title = "Rewards") { padding ->
-        LazyColumn(
-            Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(start = Gaps.screen, end = Gaps.screen, bottom = Gaps.xl),
-            verticalArrangement = Arrangement.spacedBy(Gaps.m),
-        ) {
-            item {
-                UCard(color = MaterialTheme.colorScheme.primaryContainer) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(AppIcons.Coin, contentDescription = null, tint = game.coin, modifier = Modifier.size(36.dp))
-                        Spacer(Modifier.width(Gaps.m))
-                        Column(Modifier.weight(1f)) {
-                            Text("${state.coins}", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                            Text("coins to spend", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            val p = Levels.progress(state.xp)
-                            Text("Level ${p.level}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                            Text("${state.tier.title} tier", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                        }
-                    }
-                    Spacer(Modifier.height(Gaps.m))
-                    Text(
-                        "Earn coins by meeting your daily goal, finishing focus sessions and closing a blocked app instead of opening it. " +
-                            "Spend them here, or on the block screen for a ${GameRules.BREAK_OPTIONS.first().minutes}-minute break (${GameRules.BREAK_OPTIONS.first().cost} coins).",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
+    GroundPage(
+        lightHeader = LocalScene.current.ahead.ink == Color.White,
+        header = { SceneHeader("You earned\nthis.") { Text("Coins for every goal you meet, session you finish and app you walk away from.", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold) } },
+    ) {
+        section(gap = Gaps.s) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(AppIcons.Coin, contentDescription = null, tint = LocalGameColors.current.coin, modifier = Modifier.size(40.dp))
+                Spacer(Modifier.width(Gaps.s))
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom) {
+                    Text("${state.coins}", style = MaterialTheme.typography.displayMedium, modifier = Modifier.alignByBaseline())
+                    Spacer(Modifier.width(Gaps.s))
+                    Text("${if (state.coins == 1L) "coin" else "coins"} to spend", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.alignByBaseline())
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("Level ${Levels.progress(state.xp).level}", style = headingStyle)
+                    Text("${state.tier.title} tier", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            item {
-                SectionHeader("Reward shop") {
-                    TextButton(onClick = { editing = RewardEntity(title = "", emoji = "🎁", cost = 100) }) {
-                        Icon(Icons.Default.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("Add")
-                    }
+            Text(
+                "Spend them here, or on the block screen for a ${GameRules.BREAK_OPTIONS.first().minutes}-minute break (${GameRules.BREAK_OPTIONS.first().cost} coins).",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        section {
+            SectionHeader("Reward shop") {
+                TextButton(onClick = { editing = RewardEntity(title = "", emoji = "🎁", cost = 100) }) {
+                    Icon(Icons.Default.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("Add")
                 }
             }
-            if (state.rewards.isEmpty()) {
-                item { UCard { EmptyState(AppIcons.Gift, "No rewards yet", "Add treats you want to earn, like a takeout night or a new book.") } }
-            }
-            items(state.rewards, key = { it.id }) { r ->
-                UCard(onClick = { editing = r }) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(r.emoji, fontSize = 30.sp)
-                        Spacer(Modifier.width(Gaps.m))
-                        Column(Modifier.weight(1f)) {
-                            Text(r.title, style = MaterialTheme.typography.titleMedium)
-                            Text("${r.cost} coins", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        val affordable = state.coins >= r.cost
-                        FilledTonalButton(onClick = { redeeming = r }, enabled = affordable) {
-                            Text(if (affordable) "Redeem" else "${r.cost - state.coins} more")
-                        }
+        }
+        if (state.rewards.isEmpty()) {
+            section { UCard { EmptyState(AppIcons.Gift, "No rewards yet", "Add treats you want to earn, like a takeout night or a new book.") } }
+        }
+        state.rewards.forEach { r -> section(r.id) {
+            UCard(onClick = { editing = r }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(r.emoji, fontSize = 30.sp)
+                    Spacer(Modifier.width(Gaps.m))
+                    Column(Modifier.weight(1f)) {
+                        Text(r.title, style = MaterialTheme.typography.titleMedium)
+                        Text("${r.cost} coins", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    if (state.coins < r.cost) {
-                        Spacer(Modifier.height(Gaps.s))
-                        ThinProgress(state.coins.toFloat() / r.cost, game.coin)
+                    val affordable = state.coins >= r.cost
+                    FilledTonalButton(onClick = { redeeming = r }, enabled = affordable) {
+                        Text(if (affordable) "Redeem" else "${r.cost - state.coins} more")
                     }
                 }
-            }
-            state.jar?.let { jar -> item { JarCard(jar, showAllJar, { showAllJar = !showAllJar }, actions, state.dateText) } }
-            if (state.redemptions.isNotEmpty()) {
-                item { SectionHeader("Recently redeemed") }
-                item {
-                    UCard {
-                        state.redemptions.take(8).forEachIndexed { i, r ->
-                            if (i > 0) HorizontalDivider(Modifier.padding(vertical = Gaps.s))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(r.emoji, fontSize = 20.sp)
-                                Spacer(Modifier.width(Gaps.m))
-                                Text(r.title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                                Text(state.dateText(r.at), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                    }
-                }
-            }
-            item {
-                SectionHeader("Weekly tiers")
-                UCard {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Gaps.xs), verticalArrangement = Arrangement.spacedBy(Gaps.xs)) {
-                        Tier.entries.forEach { t ->
-                            val on = t == state.tier
-                            // "(you)" marks the current tier without relying on colour.
-                            Pill(if (on) "${t.title} (you)" else t.title, if (on) game.coin else MaterialTheme.colorScheme.outline)
-                        }
-                    }
+                if (state.coins < r.cost) {
                     Spacer(Modifier.height(Gaps.s))
-                    Text(TierEngine.rulesText(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    ThinProgress(state.coins.toFloat() / r.cost, LocalGameColors.current.coin)
                 }
+            }
+        } }
+        state.jar?.let { jar -> section { JarCard(jar, showAllJar, { showAllJar = !showAllJar }, actions, state.dateText) } }
+        if (state.redemptions.isNotEmpty()) {
+            section { SectionHeader("Recently redeemed") }
+            section {
+                UCard {
+                    state.redemptions.take(8).forEachIndexed { i, r ->
+                        if (i > 0) HorizontalDivider(Modifier.padding(vertical = Gaps.s))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(r.emoji, fontSize = 20.sp)
+                            Spacer(Modifier.width(Gaps.m))
+                            Text(r.title, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                            Text(state.dateText(r.at), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        }
+        section { SectionHeader("Weekly tiers") }
+        section {
+            UCard {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Gaps.xs), verticalArrangement = Arrangement.spacedBy(Gaps.xs)) {
+                    Tier.entries.forEach { t ->
+                        val on = t == state.tier
+                        // "(you)" marks the current tier without relying on colour.
+                        Pill(if (on) "${t.title} (you)" else t.title, if (on) LocalGameColors.current.coin else MaterialTheme.colorScheme.outline)
+                    }
+                }
+                Spacer(Modifier.height(Gaps.s))
+                Text(TierEngine.rulesText(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -222,7 +215,7 @@ private fun JarCard(jar: JarUi, showAll: Boolean, toggleAll: () -> Unit, actions
         }
         if (jar.owedCents > 0) {
             Spacer(Modifier.height(Gaps.s))
-            Button(onClick = actions.markAllPaid, modifier = Modifier.fillMaxWidth()) { Text("I paid it all") }
+            ActionButton("I paid it all", Modifier.fillMaxWidth(), onClick = actions.markAllPaid)
             Text(
                 "Honor system: pay it yourself, then mark it paid here.",
                 style = MaterialTheme.typography.bodySmall,

@@ -23,16 +23,19 @@ kotlin {
             languageSettings.optIn("kotlin.time.ExperimentalTime")
             languageSettings.optIn("androidx.compose.material3.ExperimentalMaterial3Api")
             languageSettings.optIn("androidx.compose.foundation.layout.ExperimentalLayoutApi")
+            languageSettings.optIn("androidx.compose.ui.ExperimentalComposeUiApi")
         }
         commonMain.dependencies {
             api(compose.runtime)
             api(compose.foundation)
             api(compose.ui)
+            implementation(compose.components.resources)
             api(libs.compose.material3)
             api(libs.compose.material.icons.core)
             api(libs.jb.lifecycle.viewmodel.compose)
             api(libs.jb.lifecycle.runtime.compose)
             implementation(libs.jb.navigation.compose)
+            implementation(libs.compose.ui.backhandler)
             api(libs.androidx.room.runtime)
             implementation(libs.androidx.sqlite.bundled)
             api(libs.kotlinx.coroutines.core)
@@ -59,6 +62,10 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+}
+
+compose.resources {
+    packageOfResClass = "app.unscroll.resources"
 }
 
 room {

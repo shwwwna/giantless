@@ -6,24 +6,34 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
-import android.text.style.AbsoluteSizeSpan
-import android.text.style.MetricAffectingSpan
-import android.text.style.RelativeSizeSpan
 import android.util.SizeF
+import android.view.View
 import android.widget.RemoteViews
 import androidx.annotation.LayoutRes
-import androidx.core.text.bold
-import androidx.core.text.buildSpannedString
-import androidx.core.text.inSpans
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import app.unscroll.ExternalDestination
 import app.unscroll.core.formatDuration
+import app.unscroll.domain.game.Cairn
+import app.unscroll.domain.game.Footing
 import app.unscroll.ui.components.launch
-import kotlinx.coroutines.launch
+import app.unscroll.ui.scene.renderValley
+import app.unscroll.ui.theme.DayScene
+import app.unscroll.ui.theme.NightScene
+import app.unscroll.ui.theme.SceneColors
+import app.unscroll.ui.today.todayMessage
+import java.io.ByteArrayOutputStream
 import kotlin.math.abs
+import kotlinx.coroutines.launch
 
-/** The home screen widget: time left today in a ring, with the goal, streak and lives when there's room. */
+/** The home screen widget: the valley of the Today screen, its message, the time left, and the streak and lives when there's room. */
 class GoalWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         val pending = goAsync()
@@ -68,14 +78,22 @@ class GoalWidget : AppWidgetProvider() {
             graph.evaluation.catchUp() // After midnight, yesterday's result can change the streak and lives.
             val today = graph.evaluation.todayUsage()
             val profile = graph.repo.profile()
-            return WidgetContent.Goal(today.totalMs, today.goalMs, profile.streak, profile.lives)
+            val biggest = today.summary.topApps(today.excluded, 1).firstOrNull()?.first
+            return WidgetContent.Goal(today.totalMs, today.goalMs, profile.streak, profile.lives, biggest?.let(app.bridge::appIcon))
         }
     }
 }
 
 internal sealed interface WidgetContent {
     data class Message(val text: String) : WidgetContent
-    data class Goal(val usedMs: Long, val goalMs: Long, val streak: Int, val lives: Int) : WidgetContent
+    data class Goal(
+        val usedMs: Long,
+        val goalMs: Long,
+        val streak: Int,
+        val lives: Int,
+        /** The app that took the most time today: the giant's face. */
+        val icon: ImageBitmap? = null,
+    ) : WidgetContent
 }
 
 /**
@@ -84,67 +102,90 @@ internal sealed interface WidgetContent {
  * differently, so a 2x2 widget can be square or twice as tall as it is wide.
  */
 private val Layouts = listOf(
-    SizeF(110f, 110f) to WidgetContent.Goal::small,
-    SizeF(110f, 210f) to WidgetContent.Goal::tall,
-    SizeF(250f, 130f) to WidgetContent.Goal::wide,
-    SizeF(250f, 260f) to WidgetContent.Goal::tall,
+    Form(SizeF(110f, 110f), Size(190f, 84f), WidgetContent.Goal::small),
+    Form(SizeF(150f, 150f), Size(190f, 114f), WidgetContent.Goal::small),
+    Form(SizeF(210f, 110f), Size(340f, 136f), WidgetContent.Goal::small, aside = true),
+    Form(SizeF(110f, 210f), Size(190f, 114f), WidgetContent.Goal::tall),
+    Form(SizeF(250f, 130f), Size(340f, 136f), WidgetContent.Goal::wide, aside = true),
+    Form(SizeF(420f, 110f), Size(500f, 105f), WidgetContent.Goal::wide, aside = true),
+    Form(SizeF(250f, 260f), Size(300f, 180f), WidgetContent.Goal::tall),
 )
+
+/**
+ * One way to lay out the widget, for a widget of at least [size].
+ *
+ * @param picture size of the valley in dp. It fills the width of the widget, so what counts is its shape: low enough to stay
+ * below the words.
+ * @param aside leaves the left half of the valley free, for words beside the hero.
+ */
+private class Form(val size: SizeF, val picture: Size, val views: WidgetContent.Goal.(Context, Valley) -> RemoteViews, val aside: Boolean = false)
 
 /** [options] are the widget's size options from the launcher, only needed before Android 12. */
 internal fun WidgetContent.toViews(context: Context, options: Bundle): RemoteViews = when (this) {
     is WidgetContent.Message -> layout(context, R.layout.widget_message).apply { setTextViewText(R.id.message, text) }
-    is WidgetContent.Goal -> if (Build.VERSION.SDK_INT >= 31) {
-        RemoteViews(Layouts.associate { (size, views) -> size to views(this, context) })
-    } else {
-        // In portrait a widget has its smallest width and its largest height.
-        val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
-        val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
-        val (_, views) = Layouts.lastOrNull { (size) -> size.width <= width && size.height <= height } ?: Layouts.first()
-        views(this, context)
+    is WidgetContent.Goal -> {
+        fun views(form: Form) = form.views(this, context, Valley(context, this, form))
+        if (Build.VERSION.SDK_INT >= 31) {
+            RemoteViews(Layouts.associate { it.size to views(it) })
+        } else {
+            // In portrait a widget has its smallest width and its largest height.
+            val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
+            val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
+            views(Layouts.lastOrNull { it.size.width <= width && it.size.height <= height } ?: Layouts.first())
+        }
     }
 }
 
-private fun WidgetContent.Goal.small(context: Context) = layout(context, R.layout.widget_small).apply {
-    setRing(context, ringLevel, difference, leftOrOver)
+private fun WidgetContent.Goal.small(context: Context, valley: Valley) = scene(context, R.layout.widget_tall, valley).apply {
+    listOf(R.id.headline, R.id.streak, R.id.lives).forEach { setViewVisibility(it, View.GONE) }
 }
 
-private fun WidgetContent.Goal.tall(context: Context) = layout(context, R.layout.widget_tall).apply {
-    setRing(context, ringLevel, difference, leftOrOver)
-    setTextViewText(R.id.goal, goalText)
-    setTextViewText(R.id.streak, stacked("$streak", "day streak", RelativeSizeSpan(0.6f)))
-    setTextViewText(R.id.lives, stacked("$lives", if (lives == 1) "life" else "lives", RelativeSizeSpan(0.6f)))
+private fun WidgetContent.Goal.tall(context: Context, valley: Valley) = scene(context, R.layout.widget_tall, valley)
+
+private fun WidgetContent.Goal.wide(context: Context, valley: Valley) = scene(context, R.layout.widget_wide, valley).apply {
+    setTextViewText(R.id.goal, "$leftOrOver today's ${formatDuration(goalMs)}")
 }
 
-private fun WidgetContent.Goal.wide(context: Context) = layout(context, R.layout.widget_wide).apply {
-    setRing(context, ringLevel, formatDuration(usedMs), "used")
-    setTextViewText(R.id.time_left, "$difference $leftOrOver")
-    setTextViewText(R.id.goal, goalText)
-    setTextViewText(R.id.streak, if (streak == 0) "No streak yet" else "$streak-day streak")
+private fun WidgetContent.Goal.scene(context: Context, @LayoutRes id: Int, valley: Valley) = layout(context, id).apply {
+    val sky = when (footing) {
+        Footing.AHEAD -> R.drawable.widget_sky
+        Footing.CLOSE -> R.drawable.widget_sky_close
+        Footing.OVER -> R.drawable.widget_sky_over
+    }
+    setInt(android.R.id.background, "setBackgroundResource", sky)
+    valley.showIn(this)
+    setTextViewText(R.id.headline, todayMessage(footing).replace('\n', ' '))
+    setTextViewText(R.id.time, formatDuration(abs(goalMs - usedMs)))
+    setTextViewText(R.id.goal, "$leftOrOver ${formatDuration(goalMs)}")
+    setTextViewText(R.id.streak, if (streak > 0) "$streak-day streak" else "No streak yet")
     setTextViewText(R.id.lives, if (lives == 1) "1 life" else "$lives lives")
+    // This sky is dark in light mode too. On the others, the layout's own colour follows the mode.
+    if (footing == Footing.OVER) listOf(R.id.headline, R.id.time, R.id.goal).forEach { setTextColor(it, Color.WHITE) }
 }
 
-private val WidgetContent.Goal.over get() = usedMs > goalMs
-private val WidgetContent.Goal.difference get() = formatDuration(abs(goalMs - usedMs))
-private val WidgetContent.Goal.leftOrOver get() = if (over) "over" else "left"
-private val WidgetContent.Goal.goalText get() = "${if (over) "" else "of "}today's ${formatDuration(goalMs)} goal"
+private val WidgetContent.Goal.leftOrOver get() = if (footing == Footing.OVER) "over" else "left of"
+private val WidgetContent.Goal.footing get() = Footing.of(usedMs, goalMs)
 
-/**
- * See widget_ring.xml. Starts at 1 because a new ImageView is already at 0: Android would skip setting it again, and
- * could show an older ring from its drawable cache.
- */
-private val WidgetContent.Goal.ringLevel get() = if (over) 10_001 else (usedMs * 10_000 / goalMs).toInt().coerceAtLeast(1)
+/** Today's valley for one update of the widget, in the colours of light and dark mode. Kept as PNG, which is small for flat colours. */
+private class Valley(context: Context, private val goal: WidgetContent.Goal, private val form: Form) {
+    // Sharp on the home screen, yet small enough for the launcher to load at once.
+    private val scale = context.resources.displayMetrics.density.coerceIn(1.5f, 2.25f)
+    private val night = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+    private val day by lazy { draw(DayScene) }
+    private val dark by lazy { draw(NightScene) }
 
-/** The label keeps its size when a small ring shrinks the number. */
-private fun RemoteViews.setRing(context: Context, level: Int, value: String, label: String) {
-    setInt(R.id.ring, "setImageLevel", level)
-    val labelSize = AbsoluteSizeSpan(context.resources.getDimensionPixelSize(R.dimen.widget_ring_label))
-    setTextViewText(R.id.ring_text, stacked(value, label, labelSize))
-}
+    fun showIn(views: RemoteViews) {
+        // Before Android 12 the launcher can't choose, so the picture follows the mode at the next update.
+        if (Build.VERSION.SDK_INT >= 31) views.setIcon(R.id.scene, "setImageIcon", day, dark)
+        else views.setImageViewIcon(R.id.scene, if (night) dark else day)
+    }
 
-/** [value] in bold, with [label] under it in its own size. */
-private fun stacked(value: String, label: String, labelSize: MetricAffectingSpan): CharSequence = buildSpannedString {
-    bold { appendLine(value) }
-    inSpans(labelSize) { append(label) }
+    private fun draw(scene: SceneColors): Icon {
+        val rise = if (goal.goalMs > 0) goal.usedMs.toFloat() / goal.goalMs else 0f
+        val picture = renderValley(scene, goal.footing, rise, goal.icon, Cairn.stones(goal.streak), form.picture, scale, form.aside)
+        val png = ByteArrayOutputStream().also { picture.asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+        return Icon.createWithData(png, 0, png.size)
+    }
 }
 
 /** A widget layout that opens the Today screen when tapped. */

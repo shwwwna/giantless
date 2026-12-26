@@ -51,10 +51,12 @@ import app.unscroll.domain.shorts.ShortsMatchKind
 import app.unscroll.domain.shorts.ShortsMatcher
 import app.unscroll.domain.shorts.ShortsTarget
 import app.unscroll.platform.CaptureResult
+import app.unscroll.ui.components.ActionButton
 import app.unscroll.ui.components.AppIcon
 import app.unscroll.ui.components.Banner
 import app.unscroll.ui.components.ConfirmDialog
 import app.unscroll.ui.components.EmptyState
+import app.unscroll.ui.components.Panel
 import app.unscroll.ui.components.Pill
 import app.unscroll.ui.components.ScreenScaffold
 import app.unscroll.ui.components.SectionHeader
@@ -64,6 +66,7 @@ import app.unscroll.ui.components.launch
 import app.unscroll.ui.theme.AppIcons
 import app.unscroll.ui.theme.Gaps
 import app.unscroll.ui.theme.LocalGameColors
+import kotlinx.coroutines.flow.first
 
 val TikTokPackages = listOf("com.zhiliaoapp.musically", "com.ss.android.ugc.trill")
 
@@ -108,57 +111,42 @@ fun ShortsScreen(state: ShortsState, actions: ShortsActions) {
         ) {
             if (!state.accessibilityOn) item { Banner("Needs the Giantless accessibility service to see what's on screen.", "Turn on", actions.fixAccessibility) }
             item {
-                UCard(color = MaterialTheme.colorScheme.primaryContainer) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(AppIcons.Video, contentDescription = null, tint = game.xp, modifier = Modifier.size(32.dp))
-                        Spacer(Modifier.width(Gaps.m))
-                        Column(Modifier.weight(1f)) {
-                            Text("Block short videos", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                            Text(
-                                "Giantless backs out of Shorts and Reels the moment they open. The rest of each app keeps working." +
-                                    if (state.blockedToday > 0) " Dodged today: ${state.blockedToday}." else "",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            )
-                        }
-                        Switch(checked = state.masterOn, onCheckedChange = actions.setMaster, modifier = Modifier.semantics { contentDescription = "Block short videos" })
-                    }
+                Panel {
+                    SwitchRow(
+                        "Block short videos",
+                        "Giantless backs out of Shorts and Reels the moment they open. The rest of each app keeps working." +
+                            if (state.blockedToday > 0) " Dodged today: ${state.blockedToday}." else "",
+                        state.masterOn,
+                        onChange = actions.setMaster,
+                    )
                 }
             }
             item {
                 UCard {
                     state.targets.forEachIndexed { i, t ->
                         if (i > 0) HorizontalDivider(Modifier.padding(vertical = Gaps.xs))
-                        Row(Modifier.padding(vertical = Gaps.xs), verticalAlignment = Alignment.CenterVertically) {
-                            AppIcon(t.target.packageName, t.target.title, 36.dp)
-                            Spacer(Modifier.width(Gaps.m))
-                            Column(Modifier.weight(1f)) {
-                                Text(t.target.title, style = MaterialTheme.typography.bodyLarge)
-                                Text(
-                                    if (t.installed) "${t.target.subtitle} · ${plural(t.ruleCount, "rule")}" else "Not installed",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Switch(checked = t.enabled && state.masterOn, enabled = state.masterOn, onCheckedChange = { actions.setTarget(t.target, it) }, modifier = Modifier.semantics { contentDescription = t.target.title })
-                        }
+                        SwitchRow(
+                            t.target.title,
+                            if (t.installed) "${t.target.subtitle} · ${plural(t.ruleCount, "rule")}" else "Not installed",
+                            checked = t.enabled && state.masterOn,
+                            enabled = state.masterOn,
+                            leading = { AppIcon(t.target.packageName, t.target.title, 36.dp) },
+                        ) { actions.setTarget(t.target, it) }
                     }
                     if (state.tiktokInstalled) {
                         HorizontalDivider(Modifier.padding(vertical = Gaps.xs))
-                        Row(Modifier.padding(vertical = Gaps.xs), verticalAlignment = Alignment.CenterVertically) {
-                            AppIcon(TikTokPackages.first(), "TikTok", 36.dp)
-                            Spacer(Modifier.width(Gaps.m))
-                            Column(Modifier.weight(1f)) {
-                                Text("TikTok", style = MaterialTheme.typography.bodyLarge)
-                                Text("It's all short video, so the whole app is blocked", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Switch(checked = state.tiktokBlocked, onCheckedChange = actions.setTikTok, modifier = Modifier.semantics { contentDescription = "TikTok" })
-                        }
+                        SwitchRow(
+                            "TikTok",
+                            "It's all short video, so the whole app is blocked",
+                            checked = state.tiktokBlocked,
+                            leading = { AppIcon(TikTokPackages.first(), "TikTok", 36.dp) },
+                            onChange = actions.setTikTok,
+                        )
                     }
                 }
             }
+            item { SectionHeader("Teach Giantless a screen") }
             item {
-                SectionHeader("Teach Giantless a screen")
                 UCard {
                     if (state.captureArmed) {
                         Text("Capture is on", style = MaterialTheme.typography.titleMedium)
@@ -221,7 +209,8 @@ fun ShortsScreen(state: ShortsState, actions: ShortsActions) {
 
 @Composable
 fun ShortsRuleEditorRoute(graph: AppGraph, id: Long, prefillPackage: String, prefillKind: String, prefillPattern: String, onDone: () -> Unit) {
-    var loaded by remember { mutableStateOf(id == 0L) }
+    // Saved, like the fields: turning the phone must not load the rule again over what was typed.
+    var loaded by rememberSaveable { mutableStateOf(id == 0L) }
     var target by rememberSaveable { mutableStateOf(ShortsTarget.entries.firstOrNull { it.packageName == prefillPackage && it.packageName.isNotEmpty() } ?: ShortsTarget.CUSTOM) }
     var pkg by rememberSaveable { mutableStateOf(prefillPackage) }
     var kind by rememberSaveable { mutableStateOf(runCatching { ShortsMatchKind.valueOf(prefillKind) }.getOrDefault(ShortsMatchKind.VIEW_ID)) }
@@ -229,20 +218,17 @@ fun ShortsRuleEditorRoute(graph: AppGraph, id: Long, prefillPackage: String, pre
     var selectedOnly by rememberSaveable { mutableStateOf(false) }
     var enabled by rememberSaveable { mutableStateOf(true) }
     var note by rememberSaveable { mutableStateOf("") }
-    var builtIn by remember { mutableStateOf(false) }
+    var builtIn by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     LaunchedEffect(id) {
-        if (id != 0L) {
-            // Flow first-value read; rules are few.
-            graph.repo.shortsRules.collect { list ->
-                list.firstOrNull { it.id == id }?.let { r ->
-                    target = runCatching { ShortsTarget.valueOf(r.target) }.getOrDefault(ShortsTarget.CUSTOM)
-                    pkg = r.packageName; kind = runCatching { ShortsMatchKind.valueOf(r.kind) }.getOrDefault(ShortsMatchKind.VIEW_ID)
-                    pattern = r.pattern; selectedOnly = r.selectedOnly; enabled = r.enabled; note = r.note; builtIn = r.builtIn
-                }
-                loaded = true
-                return@collect
+        if (!loaded) {
+            // Only the first value: a later change must not overwrite what's being typed.
+            graph.repo.shortsRules.first().firstOrNull { it.id == id }?.let { r ->
+                target = runCatching { ShortsTarget.valueOf(r.target) }.getOrDefault(ShortsTarget.CUSTOM)
+                pkg = r.packageName; kind = runCatching { ShortsMatchKind.valueOf(r.kind) }.getOrDefault(ShortsMatchKind.VIEW_ID)
+                pattern = r.pattern; selectedOnly = r.selectedOnly; enabled = r.enabled; note = r.note; builtIn = r.builtIn
             }
+            loaded = true
         }
     }
     ScreenScaffold(
@@ -293,7 +279,8 @@ fun ShortsRuleEditorRoute(graph: AppGraph, id: Long, prefillPackage: String, pre
             SwitchRow("Only when selected", "For tabs: match only while this tab is the selected one", selectedOnly) { selectedOnly = it }
             SwitchRow("Enabled", null, enabled) { enabled = it }
             OutlinedTextField(note, { note = it }, label = { Text("Note (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            Button(
+            ActionButton(
+                "Save rule",
                 onClick = {
                     val rule = ShortsRuleEntity(
                         id = id,
@@ -311,7 +298,7 @@ fun ShortsRuleEditorRoute(graph: AppGraph, id: Long, prefillPackage: String, pre
                 },
                 enabled = pkg.isNotBlank() && pattern.isNotBlank(),
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Save rule") }
+            )
             Text(
                 "Tip: rules act by pressing Back as soon as they match. Test a new rule by opening the screen it targets.",
                 style = MaterialTheme.typography.bodySmall,

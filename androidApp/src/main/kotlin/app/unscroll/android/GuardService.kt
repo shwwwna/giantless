@@ -249,7 +249,7 @@ class GuardService : AccessibilityService() {
             setPadding(dp(18), dp(10), dp(18), dp(10))
             background = GradientDrawable().apply {
                 cornerRadius = dp(24).toFloat()
-                setColor(0xFF0F766E.toInt())
+                setColor(getColor(R.color.brand))
             }
             elevation = dp(6).toFloat()
             contentDescription = "Capture this screen for Giantless. Hold to cancel."

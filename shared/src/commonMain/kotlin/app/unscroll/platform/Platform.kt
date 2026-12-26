@@ -64,7 +64,7 @@ interface UsageProvider {
 /** Notifications. Every method has a no-op default so tests and previews can pass an empty object. */
 interface Notifier {
     fun sessionStarted(endsAt: Long, strict: Boolean, minutes: Int) {}
-    fun sessionEnded(completed: Boolean, xp: Int, coins: Int, feeText: String?) {}
+    fun sessionEnded(completed: Boolean, xp: Int, coins: Int, feeText: String?, minutes: Int) {}
     fun goalWarning(usedMs: Long, goalMs: Long, reached: Boolean) {}
     fun dayResult(title: String, body: String) {}
     fun tierResult(title: String, body: String) {}
