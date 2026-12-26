@@ -1,20 +1,17 @@
 package app.unscroll.ui.components
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,9 +19,12 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -33,12 +33,13 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -55,28 +56,33 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import app.unscroll.core.formatTimeOfDay
 import app.unscroll.domain.block.Schedules
 import app.unscroll.platform.PlatformBridge
+import app.unscroll.ui.giant.OnPanel
 import app.unscroll.ui.theme.AppIcons
 import app.unscroll.ui.theme.Gaps
 import app.unscroll.ui.theme.LocalGameColors
+import app.unscroll.ui.theme.LocalScene
+import app.unscroll.ui.theme.domeShape
+import app.unscroll.ui.theme.headingStyle
 import kotlinx.datetime.DayOfWeek
 
 /** Null in previews and screenshot tests. */
@@ -101,7 +107,10 @@ fun ScreenScaffold(
                     }
                 },
                 actions = actions,
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.background,
+                ),
             )
         },
         bottomBar = bottomBar,
@@ -131,13 +140,14 @@ fun UCard(
     }
 }
 
+/** Sits closer to the cards it names than to the ones above. A button in [action] brings its own space, so that row gets no more. */
 @Composable
 fun SectionHeader(title: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
     Row(
-        modifier.fillMaxWidth().padding(top = Gaps.l, bottom = Gaps.s),
+        modifier.fillMaxWidth().padding(top = if (action == null) Gaps.l else Gaps.xs),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        Text(title, style = headingStyle, modifier = Modifier.weight(1f).semantics { heading() })
         action?.invoke()
     }
 }
@@ -156,60 +166,49 @@ fun AppIcon(packageName: String, label: String, size: Dp = 40.dp) {
                 label.take(1).uppercase(),
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                 fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.titleMedium,
+                // Sized to the tile, like the icon it stands in for, so not affected by the system font size.
+                fontSize = with(LocalDensity.current) { (size * 0.45f).toSp() },
+                lineHeight = 1.em,
             )
         }
     }
 }
 
-/** Circular progress; [fraction] may exceed 1 (drawn as a full ring in [overColor]). */
+/** A number that matters, with what it counts underneath. A row of these stands on the page itself, without cards. */
 @Composable
-fun ProgressRing(
-    fraction: Float,
-    color: Color,
-    modifier: Modifier = Modifier,
-    trackColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    overColor: Color = color,
-    stroke: Dp = 14.dp,
-    content: @Composable BoxScope.() -> Unit = {},
-) {
-    val animated by animateFloatAsState(fraction.coerceAtLeast(0f))
-    Box(modifier, contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val sw = stroke.toPx()
-            val d = size.minDimension - sw
-            val topLeft = Offset((size.width - d) / 2, (size.height - d) / 2)
-            val arcSize = Size(d, d)
-            drawArc(trackColor, 0f, 360f, false, topLeft, arcSize, style = Stroke(sw, cap = StrokeCap.Round))
-            val sweep = 360f * animated.coerceAtMost(1f)
-            drawArc(if (animated > 1f) overColor else color, -90f, sweep, false, topLeft, arcSize, style = Stroke(sw, cap = StrokeCap.Round))
+fun Fact(value: String, label: String, modifier: Modifier = Modifier, icon: @Composable () -> Unit) {
+    Column(modifier) {
+        Text(value, style = MaterialTheme.typography.headlineMedium, maxLines = 1)
+        Spacer(Modifier.height(2.dp))
+        // With a large font the label goes under the icon.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+            icon()
+            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        content()
     }
 }
 
-/** A small tile for a row of stats. Give the row `Modifier.height(IntrinsicSize.Min)` so tiles match in height. */
 @Composable
-fun StatTile(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier
-            .fillMaxHeight()
-            .clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-            .padding(horizontal = Gaps.m, vertical = Gaps.m),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-        content = content,
+fun Fact(value: String, label: String, icon: ImageVector, tint: Color, modifier: Modifier = Modifier) =
+    Fact(value, label, modifier) { Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(17.dp)) }
+
+/** The number a screen is about. Shrinks to stay on one line, however long the time or large the font. */
+@Composable
+fun BigNumber(text: String, modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.typography.displayLarge) {
+    BasicText(
+        text,
+        modifier = modifier,
+        style = style.copy(color = LocalContentColor.current, lineHeight = 1.05.em, fontFeatureSettings = "tnum"),
+        maxLines = 1,
+        autoSize = TextAutoSize.StepBased(minFontSize = 20.sp, maxFontSize = style.fontSize, stepSize = 1.sp),
     )
 }
 
+/** A card in the giant's colour, for the one thing on a screen to act on. Its main button is the sun. */
 @Composable
-fun StatPill(icon: ImageVector, tint: Color, value: String, label: String, modifier: Modifier = Modifier) {
-    StatTile(modifier) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(26.dp))
-        Spacer(Modifier.height(Gaps.xs))
-        Text(value, style = MaterialTheme.typography.titleLarge, maxLines = 1)
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Surface(modifier.fillMaxWidth(), shape = domeShape(40, 18), color = LocalScene.current.panel) {
+        OnPanel { Column(Modifier.padding(horizontal = 18.dp, vertical = 20.dp), content = content) }
     }
 }
 
@@ -272,13 +271,24 @@ fun ConfirmDialog(
 }
 
 @Composable
-fun SwitchRow(title: String, subtitle: String? = null, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+fun SwitchRow(
+    title: String,
+    subtitle: String? = null,
+    checked: Boolean,
+    enabled: Boolean = true,
+    leading: (@Composable () -> Unit)? = null,
+    onChange: (Boolean) -> Unit,
+) {
     Row(
         // One control for screen readers: "title, subtitle, switch, on". The height is what the switch's touch target gave it.
         Modifier.fillMaxWidth().toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
             .heightIn(min = 64.dp).padding(vertical = Gaps.s),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (leading != null) {
+            leading()
+            Spacer(Modifier.width(Gaps.m))
+        }
         Column(Modifier.weight(1f).padding(end = Gaps.m)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -287,10 +297,12 @@ fun SwitchRow(title: String, subtitle: String? = null, checked: Boolean, enabled
     }
 }
 
+/** [inset] is the space left and right of the text. Use it in a card without its own padding, so a tap lights up the full width. */
 @Composable
-fun ValueRow(title: String, value: String, subtitle: String? = null, onClick: (() -> Unit)? = null) {
+fun ValueRow(title: String, value: String, subtitle: String? = null, inset: Dp = 0.dp, onClick: (() -> Unit)? = null) {
     Row(
-        Modifier.fillMaxWidth().let { if (onClick != null) it.clickable(onClick = onClick) else it }.padding(vertical = Gaps.m),
+        Modifier.fillMaxWidth().let { if (onClick != null) it.clickable(role = Role.Button, onClick = onClick) else it }
+            .padding(horizontal = inset, vertical = Gaps.m),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(end = Gaps.m)) {
@@ -301,16 +313,48 @@ fun ValueRow(title: String, value: String, subtitle: String? = null, onClick: ((
     }
 }
 
+/** A setting with a [Stepper]: what it's for on the left, the buttons on the right. */
+@Composable
+fun StepperRow(title: String, subtitle: String? = null, stepper: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(vertical = Gaps.s), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = Gaps.s)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        stepper()
+    }
+}
+
 @Composable
 fun Stepper(value: Int, onChange: (Int) -> Unit, range: IntRange, step: Int = 1, format: (Int) -> String = { it.toString() }) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         FilledTonalIconButton(onClick = { onChange((value - step).coerceIn(range)) }, enabled = value > range.first) {
             Icon(AppIcons.Minus, contentDescription = "Less")
         }
-        Text(format(value), style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(88.dp), textAlign = TextAlign.Center)
+        Text(format(value), style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(76.dp), maxLines = 1, textAlign = TextAlign.Center)
         FilledTonalIconButton(onClick = { onChange((value + step).coerceIn(range)) }, enabled = value < range.last) {
             Icon(Icons.Default.Add, contentDescription = "More")
         }
+    }
+}
+
+/** One of a few short choices that share a row equally, shaped like the giant's head. */
+@Composable
+fun RowScope.Pebble(label: String, selected: Boolean, spoken: String = label, role: Role = Role.RadioButton, height: Dp = 54.dp, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Box(
+        Modifier.weight(1f).height(height).clip(domeShape(24, 12))
+            .background(if (selected) scheme.primary else scheme.surfaceContainerHigh)
+            .selectable(selected, role = role, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            label,
+            style = headingStyle,
+            color = if (selected) scheme.onPrimary else scheme.onSurface,
+            maxLines = 1,
+            modifier = Modifier.semantics { contentDescription = spoken },
+        )
     }
 }
 
@@ -318,16 +362,10 @@ fun Stepper(value: Int, onChange: (Int) -> Unit, range: IntRange, step: Int = 1,
 fun DayChips(mask: Int, onChange: (Int) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(Gaps.xs)) {
         DayOfWeek.entries.forEach { d ->
-            val on = Schedules.isDayOn(mask, d)
-            FilterChip(
-                selected = on,
-                onClick = { onChange(mask xor Schedules.dayBit(d)) },
-                label = {
-                    val full = d.name.lowercase().replaceFirstChar { it.uppercase() }
-                    Text(d.name.take(1), modifier = Modifier.semantics { contentDescription = full })
-                },
-                modifier = Modifier.weight(1f),
-            )
+            val full = d.name.lowercase().replaceFirstChar { it.uppercase() }
+            Pebble(d.name.take(1), Schedules.isDayOn(mask, d), spoken = full, role = Role.Checkbox, height = 48.dp) {
+                onChange(mask xor Schedules.dayBit(d))
+            }
         }
     }
 }

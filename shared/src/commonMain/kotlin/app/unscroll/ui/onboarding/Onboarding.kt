@@ -1,17 +1,16 @@
 package app.unscroll.ui.onboarding
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -20,7 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -31,17 +30,16 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,9 +47,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
@@ -73,14 +75,21 @@ import app.unscroll.ui.apps.loadPickerApps
 import app.unscroll.ui.components.ALLOW_RESTRICTED_SETTINGS_STEPS
 import app.unscroll.ui.components.AppIcon
 import app.unscroll.ui.components.Stepper
+import app.unscroll.ui.components.StepperRow
 import app.unscroll.ui.components.SwitchRow
+import app.unscroll.ui.components.ThinProgress
 import app.unscroll.ui.components.UCard
 import app.unscroll.ui.components.launch
 import app.unscroll.ui.components.rememberResumeKey
+import app.unscroll.ui.giant.BrandLogo
+import app.unscroll.ui.giant.GiantPage
 import app.unscroll.ui.shorts.TikTokPackages
 import app.unscroll.ui.theme.AppIcons
 import app.unscroll.ui.theme.Gaps
 import app.unscroll.ui.theme.LocalGameColors
+import app.unscroll.ui.theme.LocalScene
+import app.unscroll.ui.theme.domeShape
+import app.unscroll.ui.theme.headingStyle
 
 private enum class Step { WELCOME, USAGE, GOAL, APPS, SHORTS, BLOCKING, RELIABILITY, JAR, DONE }
 
@@ -139,6 +148,7 @@ fun OnboardingRoute(graph: AppGraph) {
 
     fun next() { if (stepIndex < steps.size - 1) stepIndex++ }
     fun back() { if (stepIndex > 0) stepIndex-- }
+    BackHandler(enabled = stepIndex > 0) { back() }
 
     fun finish() {
         if (finishing) return
@@ -169,14 +179,15 @@ fun OnboardingRoute(graph: AppGraph) {
         }
     }
 
+    if (step == Step.WELCOME) return WelcomePage(::next)
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().navigationBarsPadding()) {
-        if (step != Step.WELCOME) {
-            LinearProgressIndicator(
-                progress = { stepIndex.toFloat() / (steps.size - 1) },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = Gaps.screen, vertical = Gaps.s),
-            )
-        }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
+        ThinProgress(
+            stepIndex.toFloat() / (steps.size - 1),
+            MaterialTheme.colorScheme.primary,
+            Modifier.padding(horizontal = Gaps.screen, vertical = Gaps.m).semantics { contentDescription = "Step $stepIndex of ${steps.size - 1}" },
+        )
+        // key: each step starts at the top, instead of where the one before was scrolled to.
+        Box(Modifier.weight(1f).fillMaxWidth()) { key(step) {
             when (step) {
                 Step.APPS -> AppsStep(apps, selected.orEmpty()) { pkg ->
                     val cur = selected.orEmpty()
@@ -187,7 +198,6 @@ fun OnboardingRoute(graph: AppGraph) {
                     verticalArrangement = Arrangement.spacedBy(Gaps.m),
                 ) {
                     when (step) {
-                        Step.WELCOME -> WelcomeStep()
                         Step.USAGE -> UsageStep(perms.usageAccess)
                         Step.GOAL -> GoalStep(avgLoaded, perms.usageAccess, avgMs, goal) { goal = it; goalTouched = true }
                         Step.SHORTS -> ShortsStep(
@@ -222,11 +232,11 @@ fun OnboardingRoute(graph: AppGraph) {
                             stakeText = if (stakeOn) "${formatMoney(stakeCents, "$")} per missed day" else null,
                             essentialsMissing = !perms.essentialsGranted,
                         )
-                        Step.APPS -> Unit
+                        Step.WELCOME, Step.APPS -> Unit
                     }
                 }
             }
-        }
+        } }
         Row(
             Modifier.fillMaxWidth().padding(horizontal = Gaps.screen, vertical = Gaps.m),
             verticalAlignment = Alignment.CenterVertically,
@@ -244,7 +254,6 @@ fun OnboardingRoute(graph: AppGraph) {
                     Spacer(Modifier.width(Gaps.s))
                     Button(onClick = if (perms.accessibilityOffered) platform::openAccessibilitySettings else platform::openOverlaySettings) { Text("Open settings") }
                 }
-                Step.WELCOME -> Button(onClick = ::next) { Text("Get started") }
                 Step.APPS -> Button(onClick = ::next) { Text("Continue (${selected.orEmpty().size})") }
                 Step.DONE -> Button(onClick = ::finish, enabled = !finishing) { Text("Start") }
                 else -> Button(onClick = ::next) { Text("Continue") }
@@ -253,13 +262,14 @@ fun OnboardingRoute(graph: AppGraph) {
     }
 }
 
+/** Without an [icon], the giant itself. */
 @Composable
-private fun StepHeader(icon: ImageVector, title: String, body: String) {
-    Box(
-        Modifier.size(64.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+private fun StepHeader(icon: ImageVector?, title: String, body: String) {
+    if (icon == null) BrandLogo(72.dp) else Box(
+        Modifier.size(60.dp).clip(domeShape(28, 14)).background(LocalScene.current.sun),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(34.dp)) }
-    Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+    ) { Icon(icon, contentDescription = null, tint = LocalScene.current.onSun, modifier = Modifier.size(30.dp)) }
+    Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
     Text(body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
@@ -286,42 +296,33 @@ private fun Numbered(lines: List<String>) {
 }
 
 @Composable
-private fun ColumnScope.WelcomeStep() {
-    val game = LocalGameColors.current
-    Spacer(Modifier.height(Gaps.xl))
-    Box(
-        Modifier.size(88.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary).align(Alignment.CenterHorizontally),
-        contentAlignment = Alignment.Center,
-    ) { Icon(AppIcons.Zen, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(48.dp)) }
-    Text("Giantless", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.CenterHorizontally))
-    Text(
-        "Less scrolling. More of everything else.",
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.align(Alignment.CenterHorizontally),
+fun WelcomePage(onStart: () -> Unit) {
+    GiantPage(
+        trees = 3,
+        top = {
+            Column(
+                Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = Gaps.xl, vertical = Gaps.xl),
+                verticalArrangement = Arrangement.spacedBy(Gaps.m),
+            ) {
+                Text("Giantless", style = headingStyle)
+                Text("Let the giant sleep.", style = MaterialTheme.typography.displaySmall, modifier = Modifier.semantics { heading() })
+                Text(
+                    "Your screen time is a giant. Stay under your goal and it sleeps, and trees grow on it. Go over, and it wakes.",
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
+        },
+        bottom = {
+            Column(
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Gaps.xl, vertical = Gaps.l),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(Gaps.m),
+            ) {
+                Text("No account. Your data stays on this phone.", style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+                Button(onClick = onStart, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) { Text("Get started") }
+            }
+        },
     )
-    Spacer(Modifier.height(Gaps.m))
-    Feature(AppIcons.Flame, game.flame, "Set a daily goal and build a streak")
-    Feature(AppIcons.Shield, MaterialTheme.colorScheme.primary, "Block apps with focus sessions, schedules and limits")
-    Feature(AppIcons.Video, game.xp, "Block Shorts and Reels inside apps")
-    Feature(AppIcons.Coin, game.coin, "Earn coins on good days and spend them on rewards you pick")
-    Spacer(Modifier.height(Gaps.s))
-    Text(
-        "No account. Your data stays on this phone.",
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.align(Alignment.CenterHorizontally),
-    )
-}
-
-@Composable
-private fun Feature(icon: ImageVector, tint: Color, text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(28.dp))
-        Spacer(Modifier.width(Gaps.m))
-        Text(text, style = MaterialTheme.typography.bodyLarge)
-    }
 }
 
 @Composable
@@ -348,7 +349,7 @@ private fun GoalStep(loaded: Boolean, granted: Boolean, avgMs: Long?, goal: Int,
             }
             avgMs != null -> {
                 Text("Last 7 days you averaged", style = MaterialTheme.typography.bodyMedium)
-                Text("${formatDuration(avgMs)} a day", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+                Text("${formatDuration(avgMs)} a day", style = MaterialTheme.typography.headlineMedium)
                 Text(
                     "That's about ${avgMs * 365 / DAY_MS} full days a year.",
                     style = MaterialTheme.typography.bodyMedium,
@@ -394,7 +395,9 @@ private fun AppsStep(apps: List<PickerApp>?, selected: List<String>, onToggle: (
         if (apps == null) item { CircularProgressIndicator() }
         items(apps.orEmpty(), key = { it.packageName }) { app ->
             Row(
-                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable { onToggle(app.packageName) }.padding(vertical = 6.dp, horizontal = 4.dp),
+                Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
+                    .toggleable(app.packageName in selected, role = Role.Checkbox) { onToggle(app.packageName) }
+                    .heightIn(min = 60.dp).padding(vertical = 6.dp, horizontal = Gaps.s),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 AppIcon(app.packageName, app.label, 36.dp)
@@ -407,7 +410,7 @@ private fun AppsStep(apps: List<PickerApp>?, selected: List<String>, onToggle: (
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Checkbox(checked = app.packageName in selected, onCheckedChange = { onToggle(app.packageName) })
+                Checkbox(checked = app.packageName in selected, onCheckedChange = null)
             }
         }
     }
@@ -440,27 +443,23 @@ private fun ShortsStep(
         }
         targets.forEach { t ->
             HorizontalDivider(Modifier.padding(vertical = Gaps.xs))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                AppIcon(t.packageName, t.title, 32.dp)
-                Spacer(Modifier.width(Gaps.m))
-                Column(Modifier.weight(1f)) {
-                    Text(t.title, style = MaterialTheme.typography.bodyLarge)
-                    Text(t.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Switch(checked = shortsOn && t.name !in targetsOff, enabled = shortsOn, onCheckedChange = { onTarget(t, it) })
-            }
+            SwitchRow(
+                t.title,
+                t.subtitle,
+                checked = shortsOn && t.name !in targetsOff,
+                enabled = shortsOn,
+                leading = { AppIcon(t.packageName, t.title, 32.dp) },
+            ) { onTarget(t, it) }
         }
         if (tiktokInstalled) {
             HorizontalDivider(Modifier.padding(vertical = Gaps.xs))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                AppIcon(TikTokPackages.first(), "TikTok", 32.dp)
-                Spacer(Modifier.width(Gaps.m))
-                Column(Modifier.weight(1f)) {
-                    Text("Block TikTok completely", style = MaterialTheme.typography.bodyLarge)
-                    Text("It's all short video", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Switch(checked = tiktokBlock, onCheckedChange = onTikTok)
-            }
+            SwitchRow(
+                "Block TikTok completely",
+                "It's all short video",
+                checked = tiktokBlock,
+                leading = { AppIcon(TikTokPackages.first(), "TikTok", 32.dp) },
+                onChange = onTikTok,
+            )
         }
     }
     Text(
@@ -533,12 +532,12 @@ private fun ReliabilityStep(
 @Composable
 private fun OptionRow(title: String, subtitle: String, on: Boolean, onEnable: () -> Unit) {
     val game = LocalGameColors.current
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.heightIn(min = 56.dp).padding(vertical = Gaps.xs), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Spacer(Modifier.width(Gaps.s))
+        Spacer(Modifier.width(Gaps.m))
         if (on) Icon(Icons.Default.CheckCircle, contentDescription = "On", tint = game.good) else FilledTonalButton(onClick = onEnable) { Text("Turn on") }
     }
 }
@@ -561,10 +560,7 @@ private fun JarStep(
         SwitchRow("Use the honor jar", "Lives protect your streak, not the jar", on, onChange = onToggle)
         if (on) {
             HorizontalDivider(Modifier.padding(vertical = Gaps.xs))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Per missed day", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                Stepper(cents, onCents, 100..10_000, step = 100, format = { formatMoney(it, "$") })
-            }
+            StepperRow("Per missed day") { Stepper(cents, onCents, 100..10_000, step = 100, format = { formatMoney(it, "$") }) }
             Spacer(Modifier.height(Gaps.s))
             OutlinedTextField(
                 recipient,
@@ -582,7 +578,7 @@ private fun JarStep(
 
 @Composable
 private fun DoneStep(goal: Int, appCount: Int, shortsText: String?, stakeText: String?, essentialsMissing: Boolean) {
-    StepHeader(AppIcons.Celebration, "You're all set", "Here's your plan.")
+    StepHeader(null, "The giant's asleep", "Here's your plan to keep it that way.")
     UCard {
         Summary(AppIcons.Timer, "Daily goal", formatMinutes(goal))
         Summary(AppIcons.Apps, "Distracting apps", "$appCount")

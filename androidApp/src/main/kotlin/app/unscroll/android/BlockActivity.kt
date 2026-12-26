@@ -1,11 +1,13 @@
 package app.unscroll.android
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import android.os.SystemClock
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
@@ -21,6 +23,7 @@ import app.unscroll.data.ProfileEntity
 import app.unscroll.domain.block.BlockReason
 import app.unscroll.domain.block.PauseVerses
 import app.unscroll.domain.game.GameRules
+import app.unscroll.domain.game.Giant
 import app.unscroll.ui.block.BlockActions
 import app.unscroll.ui.block.BlockScreen
 import app.unscroll.ui.block.BlockUi
@@ -35,8 +38,12 @@ class BlockActivity : ComponentActivity() {
     private val app get() = UnscrollApplication.from(this)
     private var request by mutableStateOf<BlockRequest?>(null)
 
+    /** Set once a button has been answered, so a double tap doesn't pay twice for a break or count twice. */
+    private var answered = false
+
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        // The bottom of these screens is the giant, which is dark in light mode too.
+        enableEdgeToEdge(navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
         request = BlockRequest.from(intent) ?: run {
             finish()
@@ -53,7 +60,10 @@ class BlockActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        BlockRequest.from(intent)?.let { request = it }
+        BlockRequest.from(intent)?.let {
+            request = it
+            answered = false
+        }
     }
 
     @Composable
@@ -102,16 +112,17 @@ class BlockActivity : ComponentActivity() {
                         actions = BlockActions(
                             close = ::close,
                             takeBreak = { option ->
-                                lifecycleScope.launch {
+                                once {
                                     if (graph.repo.buyBreak(req.packageName, label, option.minutes, option.cost)) {
                                         reopen(req.packageName)
                                     } else {
+                                        answered = false
                                         Toast.makeText(this@BlockActivity, "Not enough coins", Toast.LENGTH_SHORT).show()
                                     }
                                 }
                             },
                             open = { intention ->
-                                lifecycleScope.launch {
+                                once {
                                     graph.repo.recordOpen(req.packageName, req.minutesPerOpen, intention)
                                     reopen(req.packageName)
                                 }
@@ -119,14 +130,23 @@ class BlockActivity : ComponentActivity() {
                             openAfterPause = { openAfterPause(req.packageName) },
                             openApp = { reopen(req.packageName) },
                         ),
+                        trees = Giant.trees(p.streak),
                     )
                 }
             }
         }
     }
 
+    private fun once(action: suspend () -> Unit) {
+        if (answered) return
+        answered = true
+        lifecycleScope.launch { action() }
+    }
+
     /** Leaves the blocked app: counts as resisting it, then goes to the home screen. */
     private fun close() {
+        if (answered) return
+        answered = true
         val req = request
         val graph = app.graph
         if (req != null && req.reason != BlockReason.STRICT_GUARD) {
@@ -141,6 +161,8 @@ class BlockActivity : ComponentActivity() {
      * post the user tapped. If it isn't, opening it again within the return window skips the pause.
      */
     private fun openAfterPause(packageName: String) {
+        if (answered) return
+        answered = true
         val graph = app.graph
         graph.blocker.pauses.grant(packageName, SystemClock.elapsedRealtime())
         graph.launch { graph.repo.recordPausedOpen(packageName) }

@@ -1,51 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Goal, streak and lives under the ring. Everything gets a share of the height, and text shrinks to fit its share. -->
+<!-- The Today screen's scene: text in the sky, the giant behind the bottom edge. A small widget leaves out streak and lives. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@android:id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_card"
+    android:background="@drawable/widget_sky"
     android:orientation="vertical"
-    android:padding="12dp">
+    android:paddingTop="10dp">
 
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="58">
+        android:layout_weight="46"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp">
 
-        <include
-            layout="@layout/widget_ring"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center" />
+        <include layout="@layout/widget_text" />
     </FrameLayout>
 
-    <!-- At the top of its share, so it reads as part of the ring and not of the numbers below. -->
-    <TextView
-        android:id="@+id/goal"
-        style="@style/WidgetLine"
-        android:layout_height="0dp"
-        android:layout_marginTop="4dp"
-        android:layout_weight="12"
-        android:autoSizeMaxTextSize="12sp"
-        android:gravity="center_horizontal"
-        android:textColor="@color/widget_text_muted" />
-
-    <LinearLayout
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="4dp"
-        android:layout_weight="30"
-        android:baselineAligned="false">
+        android:layout_weight="54"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp">
 
-        <TextView
-            android:id="@+id/streak"
-            style="@style/WidgetStat"
-            android:drawableTop="@drawable/widget_flame" />
-
-        <TextView
-            android:id="@+id/lives"
-            style="@style/WidgetStat"
-            android:drawableTop="@drawable/widget_heart" />
-    </LinearLayout>
+        <ImageView
+            android:id="@+id/giant"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|center_horizontal"
+            android:adjustViewBounds="true"
+            android:importantForAccessibility="no" />
+    </FrameLayout>
 </LinearLayout>

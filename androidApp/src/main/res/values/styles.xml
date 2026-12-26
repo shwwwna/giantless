@@ -9,14 +9,4 @@
         <item name="android:maxLines">1</item>
         <item name="android:textColor">@color/widget_text</item>
     </style>
-
-    <!-- Half a row in the tall widget: an icon, a number and its label, like the cards on the Today screen. -->
-    <style name="WidgetStat" parent="WidgetLine">
-        <item name="android:layout_width">0dp</item>
-        <item name="android:layout_height">match_parent</item>
-        <item name="android:layout_weight">1</item>
-        <item name="android:autoSizeMaxTextSize">20sp</item>
-        <item name="android:gravity">center_horizontal</item>
-        <item name="android:maxLines">2</item>
-    </style>
 </resources>

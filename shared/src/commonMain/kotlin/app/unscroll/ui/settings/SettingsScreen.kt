@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -27,10 +28,12 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -51,6 +54,7 @@ import app.unscroll.ui.components.LocalIs24h
 import app.unscroll.ui.components.ScreenScaffold
 import app.unscroll.ui.components.SectionHeader
 import app.unscroll.ui.components.Stepper
+import app.unscroll.ui.components.StepperRow
 import app.unscroll.ui.components.SwitchRow
 import app.unscroll.ui.components.UCard
 import app.unscroll.ui.components.ValueRow
@@ -147,36 +151,23 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) {
                 HorizontalDivider(Modifier.padding(vertical = Gaps.xs))
                 PermissionRow("Unrestricted battery", "Stops Android from pausing the blocker", state.permissions.batteryUnrestricted, actions.requestBattery)
                 HorizontalDivider(Modifier.padding(vertical = Gaps.xs))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    StatusIcon(state.permissions.deviceAdmin, optional = true)
-                    Spacer(Modifier.width(Gaps.m))
-                    Column(Modifier.weight(1f)) {
-                        Text("Uninstall protection", style = MaterialTheme.typography.bodyLarge)
-                        Text("Giantless can't be uninstalled until you turn this off", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    if (state.permissions.deviceAdmin) {
-                        TextButton(onClick = { if (locked) actions.showLocked() else actions.removeAdmin() }) { Text("Turn off") }
-                    } else {
-                        FilledTonalButton(onClick = actions.requestAdmin) { Text("Turn on") }
-                    }
-                }
+                PermissionRow(
+                    "Uninstall protection",
+                    "Giantless can't be uninstalled until you turn this off",
+                    state.permissions.deviceAdmin,
+                    actions.requestAdmin,
+                    optional = true,
+                    onRemove = { if (locked) actions.showLocked() else actions.removeAdmin() },
+                )
             }
 
             SectionHeader("Daily goal")
             UCard {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Screen time goal", style = MaterialTheme.typography.bodyLarge)
-                        Text("Stay under this to keep your streak", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                StepperRow("Screen time", "Stay under this to keep your streak") {
                     Stepper(s.dailyGoalMinutes, { v -> if (goalLocked && v > s.dailyGoalMinutes) actions.showLocked() else actions.update { it.copy(dailyGoalMinutes = v) } }, 15..720, step = 15, format = ::formatMinutes)
                 }
                 HorizontalDivider(Modifier.padding(vertical = Gaps.xs))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Heads-up at", style = MaterialTheme.typography.bodyLarge)
-                        Text("A notification when you get close", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                StepperRow("Heads-up at", "A notification when you get close") {
                     Stepper(s.warnAtPercent, { v -> actions.update { it.copy(warnAtPercent = v) } }, 0..95, step = 5, format = { if (it == 0) "Off" else "$it%" })
                 }
                 HorizontalDivider(Modifier.padding(vertical = Gaps.xs))
@@ -187,10 +178,10 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) {
 
             SectionHeader("Apps")
             UCard(contentPadding = PaddingValues(vertical = Gaps.s)) {
-                ValueRow("Distracting apps", "${state.distractingCount}", "Blocked by focus sessions and schedules") { if (locked) actions.showLocked() else actions.editDistracting() }
-                ValueRow("Not counted toward goal", "${state.excludedCount}", "e.g. maps, music or work apps") { if (goalLocked) actions.showLocked() else actions.editExcluded() }
+                ValueRow("Distracting apps", "${state.distractingCount}", "Blocked by focus sessions and schedules", Gaps.l) { if (locked) actions.showLocked() else actions.editDistracting() }
+                ValueRow("Not counted toward goal", "${state.excludedCount}", "e.g. maps, music or work apps", Gaps.l) { if (goalLocked) actions.showLocked() else actions.editExcluded() }
                 if (state.permissions.accessibilityOffered) {
-                    ValueRow("Shorts & Reels", if (s.shortsEnabled && state.permissions.accessibility) "On" else "Off", null, actions.openShorts)
+                    ValueRow("Shorts & Reels", if (s.shortsEnabled && state.permissions.accessibility) "On" else "Off", inset = Gaps.l, onClick = actions.openShorts)
                 }
             }
 
@@ -217,48 +208,32 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) {
                 }
                 if (s.stakeEnabled) {
                     HorizontalDivider(Modifier.padding(vertical = Gaps.xs))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Per missed day", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    StepperRow("Per missed day") {
                         Stepper(s.stakeCentsPerMiss, { v -> actions.update { it.copy(stakeCentsPerMiss = v) } }, 100..10_000, step = 100, format = { formatMoney(it, s.currencySymbol) })
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Ending a session early", style = MaterialTheme.typography.bodyLarge)
-                            Text("Regular sessions only; strict ones can't be ended", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+                    StepperRow("Ending early", "Regular focus sessions only; strict ones can't be ended") {
                         Stepper(s.earlyExitFeeCents, { v -> actions.update { it.copy(earlyExitFeeCents = v) } }, 0..5_000, step = 50, format = { if (it == 0) "Free" else formatMoney(it, s.currencySymbol) })
                     }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Reminder to pay", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    StepperRow("Pay reminder") {
                         Stepper(s.jarReminderHour, { v -> actions.update { it.copy(jarReminderHour = v) } }, 6..23, format = { formatTimeOfDay(it * 60, is24h) })
                     }
                     Spacer(Modifier.height(Gaps.s))
-                    var recipient by rememberSaveable { mutableStateOf(s.stakeRecipient) }
-                    LaunchedEffect(recipient) {
-                        delay(400)
-                        if (recipient.trim() != s.stakeRecipient) actions.update { st -> st.copy(stakeRecipient = recipient.trim()) }
-                    }
-                    OutlinedTextField(
-                        recipient,
-                        { recipient = it.take(60) },
-                        label = { Text("Who gets paid") },
-                        placeholder = { Text("A friend, a charity, your savings…") },
-                        singleLine = true,
+                    SavedTextField(
+                        saved = s.stakeRecipient,
+                        maxLength = 60,
+                        onSave = { v -> actions.update { it.copy(stakeRecipient = v) } },
+                        label = "Who gets paid",
+                        placeholder = "A friend, a charity, your savings…",
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                         modifier = Modifier.fillMaxWidth(),
                     )
                     Spacer(Modifier.height(Gaps.s))
-                    var symbol by rememberSaveable { mutableStateOf(s.currencySymbol) }
-                    LaunchedEffect(symbol) {
-                        delay(400)
-                        val v = symbol.trim().ifEmpty { "$" }
-                        if (v != s.currencySymbol) actions.update { st -> st.copy(currencySymbol = v) }
-                    }
-                    OutlinedTextField(
-                        symbol,
-                        { symbol = it.take(3) },
-                        label = { Text("Currency symbol") },
-                        singleLine = true,
+                    SavedTextField(
+                        saved = s.currencySymbol,
+                        maxLength = 3,
+                        clean = { it.trim().ifEmpty { "$" } },
+                        onSave = { v -> actions.update { it.copy(currencySymbol = v) } },
+                        label = "Currency symbol",
                         modifier = Modifier.width(160.dp),
                     )
                 }
@@ -271,15 +246,15 @@ fun SettingsScreen(state: SettingsState, actions: SettingsActions) {
 
             SectionHeader("Data")
             UCard(contentPadding = PaddingValues(vertical = Gaps.s)) {
-                ValueRow("Export my data", "JSON", "Everything stays on this phone unless you share it", actions.export)
-                ValueRow("Restore an export", "", "Bring back your streak, history, rules and settings from a file", actions.restore)
-                ValueRow("Reset progress", "", "Clears XP, coins, streaks and history. Keeps your rules and rewards.") { confirmReset = true }
+                ValueRow("Export my data", "JSON", "Everything stays on this phone unless you share it", Gaps.l, actions.export)
+                ValueRow("Restore an export", "", "Bring back your streak, history, rules and settings from a file", Gaps.l, actions.restore)
+                ValueRow("Reset progress", "", "Clears XP, coins, streaks and history. Keeps your rules and rewards.", Gaps.l) { confirmReset = true }
             }
 
             SectionHeader("About")
             UCard(contentPadding = PaddingValues(vertical = Gaps.s)) {
-                ValueRow("How scoring works", "", null) { showRules = true }
-                ValueRow("Version", state.versionName, "No accounts, no ads, no tracking")
+                ValueRow("How scoring works", "", inset = Gaps.l) { showRules = true }
+                ValueRow("Version", state.versionName, "No accounts, no ads, no tracking", Gaps.l)
             }
             Spacer(Modifier.height(Gaps.xl))
         }
@@ -344,16 +319,72 @@ private fun RestoreDialogs(state: SettingsState, actions: SettingsActions) {
 }
 
 @Composable
-private fun PermissionRow(title: String, subtitle: String, granted: Boolean, onFix: () -> Unit, optional: Boolean = false) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+private fun PermissionRow(
+    title: String,
+    subtitle: String,
+    granted: Boolean,
+    onFix: () -> Unit,
+    optional: Boolean = false,
+    /** For permissions Giantless can give back itself. The rest are turned off in Android's settings. */
+    onRemove: (() -> Unit)? = null,
+) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(vertical = Gaps.s), verticalAlignment = Alignment.CenterVertically) {
         StatusIcon(granted, optional)
         Spacer(Modifier.width(Gaps.m))
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (!granted) FilledTonalButton(onClick = onFix) { Text("Turn on") }
+        if (!granted) {
+            Spacer(Modifier.width(Gaps.m))
+            FilledTonalButton(onClick = onFix) { Text("Turn on") }
+        } else if (onRemove != null) {
+            Spacer(Modifier.width(Gaps.m))
+            TextButton(onClick = onRemove) { Text("Turn off") }
+        }
     }
+}
+
+/**
+ * A text setting that saves itself: shortly after the last key press, or right away when the page closes. Takes over
+ * [saved] when that changes elsewhere, such as after restoring an export.
+ */
+@Composable
+private fun SavedTextField(
+    saved: String,
+    maxLength: Int,
+    onSave: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    clean: (String) -> String = String::trim,
+    placeholder: String? = null,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+) {
+    var text by rememberSaveable { mutableStateOf(saved) }
+    var unsaved by rememberSaveable { mutableStateOf(false) }
+    val save by rememberUpdatedState(onSave)
+    fun flush() {
+        if (unsaved) save(clean(text))
+        unsaved = false
+    }
+    LaunchedEffect(saved) { if (!unsaved && clean(text) != saved) text = saved }
+    LaunchedEffect(text) {
+        delay(400)
+        flush()
+    }
+    DisposableEffect(Unit) { onDispose { flush() } }
+    OutlinedTextField(
+        text,
+        {
+            text = it.take(maxLength)
+            unsaved = true
+        },
+        label = { Text(label) },
+        placeholder = placeholder?.let { { Text(it) } },
+        singleLine = true,
+        keyboardOptions = keyboardOptions,
+        modifier = modifier,
+    )
 }
 
 @Composable

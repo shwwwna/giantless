@@ -109,7 +109,7 @@ class AppWatchService : Service() {
         )
         val notification = NotificationCompat.Builder(this, AndroidNotifier.CH_WATCH)
             .setSmallIcon(R.drawable.ic_stat_unscroll)
-            .setColor(0xFF0F766E.toInt())
+            .setColor(getColor(R.color.brand))
             .setContentTitle("Blocking is on")
             .setContentText("Your limits, schedules and pauses are active.")
             .setContentIntent(open)

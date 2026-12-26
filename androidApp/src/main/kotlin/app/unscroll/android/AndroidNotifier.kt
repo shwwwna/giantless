@@ -59,7 +59,7 @@ class AndroidNotifier(private val context: Context) : Notifier {
     private fun base(channel: String, title: String, text: String, dest: ExternalDestination?, requestCode: Int) =
         NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_stat_unscroll)
-            .setColor(0xFF0F766E.toInt())
+            .setColor(context.getColor(R.color.brand))
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))

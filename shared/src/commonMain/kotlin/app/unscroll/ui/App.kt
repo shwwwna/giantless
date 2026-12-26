@@ -1,8 +1,8 @@
 package app.unscroll.ui
 
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
@@ -14,6 +14,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -45,6 +46,7 @@ import app.unscroll.ui.focus.ScheduleEditorRoute
 import app.unscroll.ui.onboarding.OnboardingRoute
 import app.unscroll.ui.shorts.ShortsRuleEditorRoute
 import app.unscroll.ui.theme.AppIcons
+import app.unscroll.ui.theme.LocalScene
 import app.unscroll.ui.theme.UnscrollTheme
 import kotlinx.serialization.Serializable
 
@@ -118,13 +120,18 @@ private fun MainNav(graph: AppGraph) {
     Scaffold(
         bottomBar = {
             if (showBar) {
-                NavigationBar {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                     Tabs.forEach { t ->
                         NavigationBarItem(
                             selected = dest?.hasRoute(t.route::class) == true,
                             onClick = { nav.switchTab(t.route) },
                             icon = { Icon(t.icon, contentDescription = null) },
                             label = { Text(t.label) },
+                            colors = NavigationBarItemDefaults.colors(
+                                indicatorColor = LocalScene.current.sun,
+                                selectedIconColor = LocalScene.current.onSun,
+                                selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                            ),
                         )
                     }
                 }

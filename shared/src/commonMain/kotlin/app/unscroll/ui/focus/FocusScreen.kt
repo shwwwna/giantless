@@ -129,7 +129,7 @@ fun FocusScreen(state: FocusState, actions: FocusActions) {
                         Column(Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(s.name, style = MaterialTheme.typography.titleMedium)
-                                if (s.strict) { Spacer(Modifier.width(Gaps.s)); Pill("Strict", game.bad) }
+                                if (s.strict) { Spacer(Modifier.width(Gaps.s)); Pill("Strict", MaterialTheme.colorScheme.onSurface) }
                                 if (s.activeNow && s.enabled) { Spacer(Modifier.width(Gaps.s)); Pill("On now", MaterialTheme.colorScheme.primary) }
                             }
                             Text("${s.timeText} · ${s.daysText}", style = MaterialTheme.typography.bodyMedium)

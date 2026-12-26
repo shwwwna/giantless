@@ -14,7 +14,12 @@ import android.widget.FrameLayout
 import android.widget.RemoteViews
 import android.widget.TextView
 import androidx.annotation.ColorRes
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.view.allViews
+import app.unscroll.ui.theme.DarkScene
+import app.unscroll.ui.theme.LightScene
+import app.unscroll.ui.theme.SceneColors
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -47,9 +52,9 @@ class GoalWidgetTest {
     /** From Android 12 the launcher picks the layout. Before that, the widget does. Both must agree. */
     @Test @Config(sdk = [30, 35])
     fun detailsGoWhereThereIsRoom() {
-        val small = listOf("13m\nleft")
-        val tall = listOf("13m\nleft", "of today's 2h goal", "6\nday streak", "2\nlives")
-        val wide = listOf("1h 47m\nused", "13m left", "of today's 2h goal", "6-day streak", "2 lives")
+        val small = listOf("13m", "left of 2h")
+        val tall = small + listOf("6-day streak", "2 lives")
+        val wide = listOf("13m", "left of today's 2h", "6-day streak", "2 lives")
         // 2x2 and 4x2 cells, on a launcher with roughly square cells, an older Pixel and the Android 16 emulator.
         assertEquals(small, widget(nearGoal, 170, 190).texts())
         assertEquals(wide, widget(nearGoal, 345, 190).texts())
@@ -60,18 +65,44 @@ class GoalWidgetTest {
     }
 
     @Test fun overTheGoal() {
-        assertEquals(listOf("22m\nover"), widget(overGoal, 170, 170).texts())
-        assertEquals(listOf("22m\nover", "today's 2h goal", "0\nday streak", "1\nlife"), widget(overGoal, 148, 285).texts())
-        assertEquals(listOf("2h 22m\nused", "22m over", "today's 2h goal", "No streak yet", "1 life"), widget(overGoal, 330, 170).texts())
+        assertEquals(listOf("22m", "over 2h"), widget(overGoal, 170, 170).texts())
+        assertEquals(listOf("22m", "over today's 2h", "No streak yet", "1 life"), widget(overGoal, 330, 170).texts())
     }
 
-    @Test fun ringChangesColour() {
-        assertRing(R.color.widget_primary, usedMs = 95 * min)
-        assertRing(R.color.widget_warn, usedMs = 96 * min)
-        assertRing(R.color.widget_warn, usedMs = 120 * min)
-        assertRing(R.color.widget_bad, usedMs = 120 * min + 1)
-        // Last, because this is the one that can pick up an earlier ring from Android's drawable cache.
-        assertRing(R.color.widget_track, usedMs = 0)
+    @Test fun skyFollowsTheGiantsMood() {
+        assertSky(R.color.widget_sky, usedMs = 0)
+        assertSky(R.color.widget_sky, usedMs = 95 * min)
+        assertSky(R.color.widget_sky_stirring, usedMs = 96 * min)
+        assertSky(R.color.widget_sky_stirring, usedMs = 120 * min)
+        assertSky(R.color.widget_sky_awake, usedMs = 120 * min + 1)
+    }
+
+    /** The launcher and Android's start window can't read the Compose theme, so the colours are written down twice. */
+    @Test fun coloursMatchTheTheme() = assertColours(LightScene)
+
+    @Test @Config(qualifiers = "+night")
+    fun coloursMatchTheDarkTheme() = assertColours(DarkScene)
+
+    private fun assertColours(scene: SceneColors) {
+        fun assertSame(@ColorRes resource: Int, color: Color) = assertEquals(Integer.toHexString(color.toArgb()), Integer.toHexString(activity.getColor(resource)))
+        assertSame(R.color.widget_sky, scene.calm.color)
+        assertSame(R.color.widget_sky_stirring, scene.stirring.color)
+        assertSame(R.color.widget_sky_awake, scene.awake.color)
+        assertSame(R.color.widget_text, scene.ink)
+    }
+
+    /** The giant stands on the bottom edge and stays inside the widget, at every size. */
+    @Test @Config(sdk = [30, 35])
+    fun giantStandsOnTheBottomEdge() {
+        listOf(110 to 110, 170 to 170, 130 to 220, 345 to 190, 250 to 130, 303 to 285, 500 to 130).forEach { (width, height) ->
+            val widget = widget(overGoal, width, height)
+            val giant = widget.findViewById<View>(R.id.giant)
+            val place = IntArray(2).also(giant::getLocationInWindow)
+            val root = IntArray(2).also(widget::getLocationInWindow)
+            assertEquals("bottom at $width x $height", widget.height, place[1] - root[1] + giant.height)
+            assertTrue("inside at $width x $height", place[0] >= root[0] && place[0] + giant.width <= root[0] + widget.width)
+            assertTrue("large enough at $width x $height", giant.height > widget.height * 0.3)
+        }
     }
 
     @Test fun tapOpensToday() {
@@ -141,16 +172,14 @@ class GoalWidgetTest {
     private fun draw(view: View): Bitmap =
         Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) }
 
-    private fun View.textViews() = allViews.filterIsInstance<TextView>().toList()
+    private fun View.textViews() = allViews.filterIsInstance<TextView>().filter { it.visibility == View.VISIBLE }.toList()
 
     private fun View.texts() = textViews().map { it.text.toString() }
 
-    /** Checks the ring's colour a quarter of the way round, in the middle of its 14/150 wide line. */
-    private fun assertRing(@ColorRes colour: Int, usedMs: Long) {
+    /** Checks the sky at the left edge, halfway up, where nothing is in front of it. */
+    private fun assertSky(@ColorRes colour: Int, usedMs: Long) {
         val widget = widget(goal.copy(usedMs = usedMs), 170, 170)
-        val ring = widget.findViewById<View>(R.id.ring)
-        val x = (widget.width + ring.width) / 2 - ring.width * 7 / 150
-        assertEquals(Integer.toHexString(activity.getColor(colour)), Integer.toHexString(draw(widget).getPixel(x, widget.height / 2)))
+        assertEquals(Integer.toHexString(activity.getColor(colour)), Integer.toHexString(draw(widget).getPixel(4, widget.height / 2)))
     }
 
     private fun assertNothingCutOff(widget: View) = widget.textViews().forEach {

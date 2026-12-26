@@ -1,6 +1,7 @@
 package app.unscroll.android
 
 import app.unscroll.ui.onboarding.BlockingStep
+import app.unscroll.ui.onboarding.WelcomePage
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.compose.material3.Surface
@@ -78,6 +79,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
@@ -87,6 +89,7 @@ import java.io.File
  * lays out on a phone-sized screen; it is not a substitute for running on a device.
  */
 private const val NARROW = "w360dp-h2000dp-xhdpi"
+private const val NARROW_LONG = "w360dp-h2600dp-xhdpi"
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -142,6 +145,38 @@ class ScreenshotTest {
 
     @Test fun todayDark() = shot("02-today-dark") { TodayScreen(today, TodayActions()) }
 
+    @Test fun todayAsleep() = shot("30-today-asleep") { TodayScreen(today.copy(usedMs = 38 * min, streak = 31, lives = 3), TodayActions()) }
+
+    @Test fun todayAwake() = shot("31-today-awake") { TodayScreen(today.copy(usedMs = 154 * min, streak = 0, lives = 0), TodayActions()) }
+
+    @Test fun todayAwakeDark() = shot("32-today-awake-dark") { TodayScreen(today.copy(usedMs = 154 * min, missingPermissions = true), TodayActions()) }
+
+    @Test fun todayUnknown() = shot("33-today-unknown") { TodayScreen(TodayState(usageError = true, loading = false), TodayActions()) }
+
+    @Test @Config(qualifiers = "w320dp-h1400dp-xhdpi")
+    fun todayLargeFont() {
+        RuntimeEnvironment.setFontScale(2f)
+        shot("34-today-font-200") { TodayScreen(today.copy(usedMs = 154 * min), TodayActions()) }
+    }
+
+    @Test fun todayTablet() = tablet("35-today-tablet") { TodayScreen(today, TodayActions()) }
+
+    @Test fun welcome() = shot("36-welcome") { WelcomePage {} }
+
+    @Test fun welcomeDark() = shot("37-welcome-dark") { WelcomePage {} }
+
+    @Test @Config(qualifiers = "w320dp-h568dp-xhdpi")
+    fun welcomeSmallPhoneLargeFont() {
+        RuntimeEnvironment.setFontScale(1.5f)
+        shot("38-welcome-small-font-150") { WelcomePage {} }
+    }
+
+    private fun tablet(name: String, content: @Composable () -> Unit) {
+        RuntimeEnvironment.setQualifiers("w840dp-h1200dp-mdpi")
+        rule.activityRule.scenario.recreate()
+        shot(name, content = content)
+    }
+
     @Test fun focus() = shot("03-focus") {
         FocusScreen(
             FocusState(
@@ -157,6 +192,8 @@ class ScreenshotTest {
             FocusActions(),
         )
     }
+
+    @Test fun focusDark() = shot("39-focus-dark") { FocusScreen(FocusState(session = today), FocusActions()) }
 
     @Test fun stats() = shot("04-stats") { StatsScreen(statsState(), onSelect = {}) }
 
@@ -319,6 +356,20 @@ class ScreenshotTest {
                 distractingCount = 5,
                 excludedCount = 2,
                 versionName = "0.1.0",
+            ),
+            SettingsActions(),
+        )
+    }
+
+    @Test @Config(qualifiers = NARROW_LONG)
+    fun settings360() = shot("28-settings-360") {
+        SettingsScreen(
+            SettingsState(
+                settings = SettingsEntity(onboardingDone = true, stakeEnabled = true, stakeRecipient = "Sam"),
+                permissions = PermissionState(usageAccess = true, accessibility = true, notifications = true),
+                distractingCount = 5,
+                excludedCount = 2,
+                versionName = "0.1.3",
             ),
             SettingsActions(),
         )

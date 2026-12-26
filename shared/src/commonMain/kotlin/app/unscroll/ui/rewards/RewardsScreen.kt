@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
@@ -21,11 +22,13 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,7 +38,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.unscroll.data.JarEntryEntity
@@ -46,8 +48,10 @@ import app.unscroll.domain.game.GameRules
 import app.unscroll.domain.game.Levels
 import app.unscroll.domain.game.Tier
 import app.unscroll.domain.game.TierEngine
+import app.unscroll.ui.components.BigNumber
 import app.unscroll.ui.components.ConfirmDialog
 import app.unscroll.ui.components.EmptyState
+import app.unscroll.ui.components.Panel
 import app.unscroll.ui.components.Pill
 import app.unscroll.ui.components.ScreenScaffold
 import app.unscroll.ui.components.SectionHeader
@@ -56,6 +60,7 @@ import app.unscroll.ui.components.UCard
 import app.unscroll.ui.theme.AppIcons
 import app.unscroll.ui.theme.Gaps
 import app.unscroll.ui.theme.LocalGameColors
+import app.unscroll.ui.theme.headingStyle
 
 data class JarUi(
     val enabled: Boolean,
@@ -99,26 +104,23 @@ fun RewardsScreen(state: RewardsState, actions: RewardsActions) {
             verticalArrangement = Arrangement.spacedBy(Gaps.m),
         ) {
             item {
-                UCard(color = MaterialTheme.colorScheme.primaryContainer) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(AppIcons.Coin, contentDescription = null, tint = game.coin, modifier = Modifier.size(36.dp))
-                        Spacer(Modifier.width(Gaps.m))
+                Panel {
+                    Row(verticalAlignment = Alignment.Bottom) {
                         Column(Modifier.weight(1f)) {
-                            Text("${state.coins}", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                            Text("coins to spend", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.primary) { BigNumber("${state.coins}") }
+                            Text("${if (state.coins == 1L) "coin" else "coins"} to spend", style = MaterialTheme.typography.bodyLarge)
                         }
                         Column(horizontalAlignment = Alignment.End) {
-                            val p = Levels.progress(state.xp)
-                            Text("Level ${p.level}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                            Text("${state.tier.title} tier", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                            Text("Level ${Levels.progress(state.xp).level}", style = headingStyle)
+                            Text("${state.tier.title} tier", style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                     Spacer(Modifier.height(Gaps.m))
                     Text(
                         "Earn coins by meeting your daily goal, finishing focus sessions and closing a blocked app instead of opening it. " +
                             "Spend them here, or on the block screen for a ${GameRules.BREAK_OPTIONS.first().minutes}-minute break (${GameRules.BREAK_OPTIONS.first().cost} coins).",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
@@ -169,8 +171,8 @@ fun RewardsScreen(state: RewardsState, actions: RewardsActions) {
                     }
                 }
             }
+            item { SectionHeader("Weekly tiers") }
             item {
-                SectionHeader("Weekly tiers")
                 UCard {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(Gaps.xs), verticalArrangement = Arrangement.spacedBy(Gaps.xs)) {
                         Tier.entries.forEach { t ->
