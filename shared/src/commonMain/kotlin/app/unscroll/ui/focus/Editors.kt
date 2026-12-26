@@ -13,7 +13,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -42,6 +41,7 @@ import app.unscroll.data.ScheduleEntity
 import app.unscroll.data.csvToSet
 import app.unscroll.domain.block.Schedules
 import app.unscroll.ui.apps.AppMultiPicker
+import app.unscroll.ui.components.ActionButton
 import app.unscroll.ui.components.AppIcon
 import app.unscroll.ui.components.ConfirmDialog
 import app.unscroll.ui.components.DayChips
@@ -136,7 +136,8 @@ fun ScheduleEditorRoute(graph: AppGraph, id: Long, onDone: () -> Unit) {
                     enabled = canBeStrict,
                 ) { strict = it }
             }
-            Button(
+            ActionButton(
+                "Save schedule",
                 onClick = {
                     val entity = ScheduleEntity(
                         id = id,
@@ -154,7 +155,7 @@ fun ScheduleEditorRoute(graph: AppGraph, id: Long, onDone: () -> Unit) {
                 },
                 enabled = days != 0 && (useDistracting || custom.isNotEmpty()),
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Save schedule") }
+            )
         }
     }
     if (confirmDelete) {
@@ -224,7 +225,8 @@ fun LimitEditorRoute(graph: AppGraph, packageName: String, onDone: () -> Unit) {
                     StepperRow("Time per open") { Stepper(perOpen, { perOpen = it }, 1..120) { formatMinutes(it) } }
                 }
             }
-            Button(
+            ActionButton(
+                "Save",
                 onClick = {
                     graph.launch {
                         graph.repo.updateAppRule(packageName, label) {
@@ -240,7 +242,7 @@ fun LimitEditorRoute(graph: AppGraph, packageName: String, onDone: () -> Unit) {
                     onDone()
                 },
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Save") }
+            )
             OutlinedButton(onClick = { graph.launch { graph.repo.clearLimits(packageName) }; onDone() }, modifier = Modifier.fillMaxWidth()) {
                 Text("Remove all limits")
             }

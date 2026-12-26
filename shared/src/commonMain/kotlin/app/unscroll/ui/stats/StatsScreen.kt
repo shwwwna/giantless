@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -18,9 +17,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -29,7 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
@@ -38,30 +36,27 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.unscroll.core.formatDuration
 import app.unscroll.core.plural
 import app.unscroll.domain.game.DayStatus
 import app.unscroll.ui.components.AppIcon
-import app.unscroll.ui.components.BigNumber
 import app.unscroll.ui.components.EmptyState
 import app.unscroll.ui.components.Fact
-import app.unscroll.ui.components.ScreenScaffold
+import app.unscroll.ui.components.GroundPage
 import app.unscroll.ui.components.SectionHeader
 import app.unscroll.ui.components.UCard
 import app.unscroll.ui.components.readableOn
-import app.unscroll.ui.giant.drawSmallGiant
+import app.unscroll.ui.components.section
+import app.unscroll.ui.scene.SceneHeader
+import app.unscroll.ui.scene.drawRock
 import app.unscroll.ui.theme.AppIcons
 import app.unscroll.ui.theme.Gaps
 import app.unscroll.ui.theme.LocalGameColors
 import app.unscroll.ui.theme.LocalScene
-import app.unscroll.ui.theme.domeShape
 import app.unscroll.ui.theme.headingStyle
 import app.unscroll.ui.today.AppUsageRow
 
@@ -88,6 +83,8 @@ data class StatsState(
     val detail: DayDetail? = null,
     val weekAvgMs: Long? = null,
     val prevWeekAvgMs: Long? = null,
+    /** Days of the last week that have screen time to count. */
+    val weekDays: Int = 7,
     val streak: Int = 0,
     val bestStreak: Int = 0,
     val sessionsThisWeek: Int = 0,
@@ -97,78 +94,62 @@ data class StatsState(
 
 @Composable
 fun StatsScreen(state: StatsState, onSelect: (Int) -> Unit) {
-    val game = LocalGameColors.current
     val hasData = state.bars.any { it.ms > 0 }
-    ScreenScaffold(title = "Stats") { padding ->
-        LazyColumn(
-            Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(start = Gaps.screen, end = Gaps.screen, bottom = Gaps.xl),
-            verticalArrangement = Arrangement.spacedBy(Gaps.m),
-        ) {
-            item {
-                when {
-                    state.loading -> Row(Modifier.padding(vertical = Gaps.l), verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(Gaps.s))
-                        Text("Loading your week…", style = MaterialTheme.typography.bodyMedium)
-                    }
-                    state.error -> Text(
-                        "Couldn't read your screen time. Giantless tries again every minute.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    GroundPage(lightHeader = LocalScene.current.ahead.ink == Color.White, header = { StatsHeader(state, hasData) }) {
+        section(gap = Gaps.s) {
+            when {
+                state.loading -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(Gaps.s))
+                    Text("Loading your week…", style = MaterialTheme.typography.bodyMedium)
+                }
+                state.error -> Text(
+                    "Couldn't read your screen time. Giantless tries again every minute.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                hasData -> Column { BarChart(state.bars, state.selected, onSelect) }
+                else -> UCard {
+                    EmptyState(
+                        AppIcons.BarChart,
+                        "No screen time yet",
+                        "This fills in as you use your phone. Each day is scored after midnight.",
                     )
-                    hasData -> Column {
-                        WeekSummary(state)
-                        Spacer(Modifier.height(Gaps.l))
-                        BarChart(state.bars, state.selected, onSelect)
-                    }
-                    else -> UCard {
-                        EmptyState(
-                            AppIcons.BarChart,
-                            "No screen time yet",
-                            "This fills in as you use your phone. Each day is scored after midnight.",
-                        )
-                    }
                 }
             }
-            if (hasData) state.detail?.let { d -> item { DayDetailCard(d) } }
-            item {
-                Row(Modifier.padding(vertical = Gaps.s), horizontalArrangement = Arrangement.spacedBy(Gaps.m)) {
-                    Fact("${state.streak}", "day streak", AppIcons.Flame, game.flame, Modifier.weight(1f))
-                    Fact("${state.bestStreak}", "best streak", AppIcons.Flame, game.flame, Modifier.weight(1f))
-                    // Not "3h 10m": the longest fact, on the narrowest phone.
-                    Fact("${state.focusMinutesThisWeek}", "focus min", AppIcons.Timer, MaterialTheme.colorScheme.primary, Modifier.weight(1f))
-                }
-            }
-            item { SectionHeader("Last 5 weeks") }
-            item { UCard { CalendarGrid(state.calendar) } }
         }
+        if (hasData) state.detail?.let { d -> section(gap = Gaps.l) { DayDetailCard(d) } }
+        section(gap = Gaps.xl) {
+            val colors = LocalGameColors.current
+            Row(horizontalArrangement = Arrangement.spacedBy(Gaps.m)) {
+                Fact("${state.streak}", if (state.streak == 1) "day standing" else "days standing", AppIcons.Flame, colors.flame, Modifier.weight(1.15f))
+                Fact("${state.bestStreak}", "best run", AppIcons.Trophy, colors.coin, Modifier.weight(0.85f))
+                // Not "3h 10m": the longest fact, on the narrowest phone.
+                Fact("${state.focusMinutesThisWeek}", "focus min", AppIcons.Timer, MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+            }
+        }
+        section(gap = Gaps.l) { SectionHeader("Last 5 weeks") }
+        section(gap = Gaps.s) { UCard { CalendarGrid(state.calendar) } }
+    }
+}
+
+/** The week in one message, and the numbers behind it. [days] is how many days the average is over. */
+internal fun weekMessage(avgMs: Long?, previousAvgMs: Long?, days: Int = 7): Pair<String, String> {
+    if (avgMs == null) return "Know your\ngiants." to "Your days show up here as you use your phone."
+    val average = "${formatDuration(avgMs)} a day over the last week"
+    if (previousAvgMs == null || previousAvgMs <= 0) return "${formatDuration(avgMs)}\na day." to "Your average over the last week."
+    val less = (previousAvgMs - avgMs) / 60_000L * 60_000L
+    return when {
+        less > 0 -> "${formatDuration(less * days)}\ntaken back." to "$average, ${formatDuration(less)} less than the week before."
+        less < 0 -> "Take it\nback." to "$average, ${formatDuration(-less)} more than the week before."
+        else -> "Holding\nsteady." to "$average, the same as the week before."
     }
 }
 
 @Composable
-private fun WeekSummary(state: StatsState) {
-    val game = LocalGameColors.current
-    val avg = state.weekAvgMs ?: return
-    BigNumber(formatDuration(avg), style = MaterialTheme.typography.displayMedium)
-    val prev = state.prevWeekAvgMs
-    Text(
-        buildAnnotatedString {
-            append("a day over the last week")
-            if (prev != null && prev > 0) {
-                val pct = ((avg - prev) * 100 / prev).toInt()
-                append(", ")
-                if (pct == 0) append("same as the week before") else {
-                    withStyle(SpanStyle(color = if (pct < 0) game.good else game.bad, fontWeight = FontWeight.Bold)) {
-                        append(if (pct < 0) "${-pct}% less" else "$pct% more")
-                    }
-                    append(" than the week before")
-                }
-            }
-        },
-        style = MaterialTheme.typography.bodyLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+private fun StatsHeader(state: StatsState, hasData: Boolean) {
+    val (message, numbers) = weekMessage(state.weekAvgMs.takeIf { hasData }, state.prevWeekAvgMs, state.weekDays)
+    SceneHeader(message) { Text(numbers, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold) }
 }
 
 private fun DayBar.spoken(): String {
@@ -181,19 +162,28 @@ private fun DayBar.spoken(): String {
     return "$label, ${formatDuration(ms)}, $word"
 }
 
-/** Each day is a giant as tall as its screen time: asleep under the goal, awake over it. */
+/** What a day's rock is made of: stone for a day you held, warm for one that got away. */
+@Composable
+private fun rockColor(status: DayStatus?, over: Boolean): Color = when {
+    status == DayStatus.MISSED || over -> LocalGameColors.current.bad
+    status == DayStatus.MET -> StoneBlue
+    else -> MaterialTheme.colorScheme.outlineVariant
+}
+
+private val StoneBlue = Color(0xFF6FA3CF)
+
+/** Each day is a giant as tall as its screen time. */
 @Composable
 private fun BarChart(bars: List<DayBar>, selected: Int, onSelect: (Int) -> Unit) {
     if (bars.isEmpty()) return
-    val game = LocalGameColors.current
-    val scene = LocalScene.current
     val scheme = MaterialTheme.colorScheme
     val goal = bars.maxOf { it.goalMs }
     val max = maxOf(bars.maxOf { it.ms }, goal).coerceAtLeast(1)
-    val lineColor = scheme.onSurfaceVariant
+    val lineColor = scheme.onSurface
     Box(
-        Modifier.fillMaxWidth().height(230.dp).drawBehind {
-            // The same ground and ceiling as the bars below.
+        Modifier.fillMaxWidth().height(200.dp).drawWithContent {
+            drawContent()
+            // The same ground and ceiling as the bars. In front of them, to show how far over a day went.
             val ground = size.height - 26.dp.toPx()
             val y = 8.dp.toPx() + (ground - 8.dp.toPx()) * (1f - goal.toFloat() / max)
             drawLine(lineColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(0.1f, 7.dp.toPx())))
@@ -202,22 +192,9 @@ private fun BarChart(bars: List<DayBar>, selected: Int, onSelect: (Int) -> Unit)
         // No gaps between columns: each column is the tap target, the visible giant a little narrower.
         Row(Modifier.fillMaxSize()) {
             bars.forEachIndexed { i, b ->
-                val body = when {
-                    b.isToday -> scene.giant.nose
-                    b.status == DayStatus.MET -> scene.giant.body
-                    b.status == DayStatus.MISSED -> game.bad
-                    else -> scheme.outlineVariant
-                }
-                // Days that weren't scored have no face: nobody knows how the giant slept.
-                val eyes = when {
-                    b.isToday -> scene.onSun
-                    b.status == DayStatus.MET -> scene.giant.eyes
-                    b.status == DayStatus.MISSED -> readableOn(body)
-                    else -> null
-                }
-                val awake = b.status == DayStatus.MISSED || (b.isToday && b.ms > b.goalMs)
+                val rock = if (b.isToday && b.ms <= b.goalMs) scheme.primary else rockColor(b.status, b.isToday)
                 Column(
-                    Modifier.weight(1f).fillMaxHeight().clip(domeShape(20, 12))
+                    Modifier.weight(1f).fillMaxHeight().clip(MaterialTheme.shapes.small)
                         .selectable(selected = i == selected, role = Role.Tab, onClick = { onSelect(i) })
                         .semantics { contentDescription = b.spoken() }
                         .background(if (i == selected) scheme.surfaceContainerHigh else Color.Transparent),
@@ -225,9 +202,7 @@ private fun BarChart(bars: List<DayBar>, selected: Int, onSelect: (Int) -> Unit)
                 ) {
                     Canvas(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp)) {
                         val height = (size.height * (b.ms.toFloat() / max)).coerceAtLeast(4.dp.toPx())
-                        val width = size.width - 6.dp.toPx()
-                        // Too low for eyes: only the top of the head shows.
-                        drawSmallGiant(body, eyes.takeIf { height > width * 0.62f }, awake, 3.dp.toPx(), size.height - height, width)
+                        drawRock(rock, 4.dp.toPx(), size.height - height, size.width - 8.dp.toPx())
                     }
                     Text(
                         b.label,
@@ -269,8 +244,8 @@ private fun DayDetailCard(d: DayDetail) {
     }
 }
 
-/** A small head of the giant. */
-private val DayShape = RoundedCornerShape(topStartPercent = 50, topEndPercent = 50, bottomEndPercent = 28, bottomStartPercent = 28)
+/** A small rock. */
+private val DayShape = CutCornerShape(topStartPercent = 34, topEndPercent = 26, bottomEndPercent = 6, bottomStartPercent = 6)
 
 /** How a calendar day is drawn. Each kind differs in shape as well as colour. */
 private enum class DayMark { MET, MISSED, SAVED, NONE }
@@ -307,7 +282,7 @@ private fun CalendarGrid(cells: List<CalendarCell>) {
                     if (c.isToday) append(", today")
                 }
                 val fill = when (mark) {
-                    DayMark.MET -> LocalScene.current.giant.body
+                    DayMark.MET -> StoneBlue
                     DayMark.NONE -> MaterialTheme.colorScheme.surfaceContainerHigh
                     DayMark.MISSED, DayMark.SAVED -> Color.Transparent
                 }
@@ -318,7 +293,7 @@ private fun CalendarGrid(cells: List<CalendarCell>) {
                     else -> null
                 }
                 val textColor = when (mark) {
-                    DayMark.MET -> readableOn(LocalScene.current.giant.body)
+                    DayMark.MET -> readableOn(StoneBlue)
                     DayMark.NONE -> MaterialTheme.colorScheme.onSurfaceVariant
                     else -> MaterialTheme.colorScheme.onSurface
                 }
@@ -367,7 +342,7 @@ private fun Legend(mark: DayMark, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         val swatch = Modifier.size(13.dp).clip(DayShape)
         when (mark) {
-            DayMark.MET -> Box(swatch.background(LocalScene.current.giant.body))
+            DayMark.MET -> Box(swatch.background(StoneBlue))
             DayMark.MISSED -> Box(swatch.border(2.dp, game.bad, DayShape))
             DayMark.SAVED -> Icon(AppIcons.Heart, contentDescription = null, tint = game.heart, modifier = Modifier.size(12.dp))
             DayMark.NONE -> Unit

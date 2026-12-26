@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,7 +26,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -44,11 +44,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.unscroll.core.formatCountdown
@@ -58,15 +57,18 @@ import app.unscroll.core.plural
 import app.unscroll.domain.block.BlockReason
 import app.unscroll.domain.block.PauseVerse
 import app.unscroll.domain.game.BreakOption
-import app.unscroll.ui.components.AppIcon
-import app.unscroll.ui.components.BigNumber
+import app.unscroll.ui.components.ActionButton
+import app.unscroll.ui.components.Headline
 import app.unscroll.ui.components.LocalIs24h
 import app.unscroll.ui.components.rememberNow
 import app.unscroll.ui.components.rememberResumeKey
-import app.unscroll.ui.giant.GiantPage
+import app.unscroll.ui.scene.AppFace
+import app.unscroll.ui.scene.Moment
+import app.unscroll.ui.scene.ScenePage
+import app.unscroll.ui.scene.rememberAppFace
 import app.unscroll.ui.theme.AppIcons
 import app.unscroll.ui.theme.Gaps
-import app.unscroll.ui.theme.LocalScene
+import app.unscroll.ui.theme.LocalGameColors
 import kotlinx.datetime.TimeZone
 
 sealed interface BlockUi {
@@ -132,35 +134,28 @@ private val Nudges = listOf(
 )
 
 @Composable
-fun BlockScreen(ui: BlockUi, zone: TimeZone, clockNow: () -> Long, actions: BlockActions, trees: Int = 0) {
+fun BlockScreen(ui: BlockUi, zone: TimeZone, clockNow: () -> Long, actions: BlockActions) {
     when (ui) {
-        is BlockUi.Blocked -> BlockedPage(ui, zone, clockNow, actions, trees)
-        is BlockUi.Intention -> IntentionPage(ui, clockNow, actions, trees)
-        is BlockUi.Pause -> PausePage(ui, clockNow, actions, trees)
+        is BlockUi.Blocked -> BlockedPage(ui, zone, clockNow, actions)
+        is BlockUi.Intention -> IntentionPage(ui, clockNow, actions)
+        is BlockUi.Pause -> PausePage(ui, clockNow, actions)
     }
 }
 
-/** The app this is about, then what's going on, in the sky above the giant. */
+/** The message, then what's going on, in the sky. */
 @Composable
-private fun SkyText(ui: BlockUi, content: @Composable ColumnScope.() -> Unit) {
+internal fun SkyText(content: @Composable ColumnScope.() -> Unit) {
     Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)), contentAlignment = Alignment.TopCenter) {
-        Column(Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = Gaps.xl, vertical = Gaps.l), verticalArrangement = Arrangement.spacedBy(Gaps.s)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                AppIcon(ui.packageName, ui.appLabel, 32.dp)
-                Spacer(Modifier.width(Gaps.s))
-                Text(ui.appLabel, style = MaterialTheme.typography.titleMedium)
-            }
-            content()
-        }
+        Column(Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = Gaps.screen).padding(top = Gaps.xl), verticalArrangement = Arrangement.spacedBy(Gaps.xs), content = content)
     }
 }
 
-/** What to do about it, on the giant. */
+/** What to do about it, on the ground. */
 @Composable
-private fun Choices(content: @Composable ColumnScope.() -> Unit) {
+internal fun Choices(content: @Composable ColumnScope.() -> Unit) {
     Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)), contentAlignment = Alignment.TopCenter) {
         Column(
-            Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(start = Gaps.xl, end = Gaps.xl, bottom = Gaps.l),
+            Modifier.widthIn(max = 480.dp).fillMaxWidth().padding(horizontal = Gaps.screen).padding(top = Gaps.xs, bottom = Gaps.l),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(Gaps.s),
             content = content,
@@ -168,45 +163,46 @@ private fun Choices(content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
-private val ButtonHeight = 54.dp
+private val skyStyle @Composable get() = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, lineHeight = 23.sp)
 
 /** A choice that's fine to make, but not the one to nudge towards. Stays readable while it waits: its text counts down. */
 @Composable
-private fun OtherButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
-    val ink = LocalScene.current.onPanel
+internal fun OtherButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
+    val ink = MaterialTheme.colorScheme.onSurface
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
         colors = ButtonDefaults.outlinedButtonColors(contentColor = ink, disabledContentColor = ink.copy(alpha = 0.68f)),
-        modifier = modifier.fillMaxWidth().heightIn(min = ButtonHeight),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = if (enabled) 1f else 0.45f)),
+        modifier = modifier.fillMaxWidth().heightIn(min = 52.dp),
         content = content,
     )
 }
 
+/** Closing the app: the move this screen is for. */
 @Composable
-private fun CloseButton(app: String, coins: Int, onClick: () -> Unit) {
-    Button(onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = ButtonHeight)) {
-        Text(if (coins > 0) "Close $app  ·  +${plural(coins, "coin")}" else "Close $app", textAlign = TextAlign.Center)
-    }
-}
+private fun WalkAwayButton(coins: Int, onClick: () -> Unit) =
+    ActionButton(if (coins > 0) "Walk away  ·  +${plural(coins, "coin")}" else "Walk away", Modifier.fillMaxWidth(), onClick = onClick)
 
 @Composable
-private fun BlockedPage(ui: BlockUi.Blocked, zone: TimeZone, clockNow: () -> Long, actions: BlockActions, trees: Int) {
+private fun BlockedPage(ui: BlockUi.Blocked, zone: TimeZone, clockNow: () -> Long, actions: BlockActions) {
     val is24h = LocalIs24h.current
     val now by rememberNow(clockNow, 1_000)
     val app = ui.appLabel
+    val face = rememberAppFace(ui.packageName, app)
     if (ui.until != null && now >= ui.until) {
-        GiantPage(
-            trees,
+        ScenePage(
+            Moment.WON,
+            face = face,
             top = {
-                SkyText(ui) {
-                    Text("You're free", style = MaterialTheme.typography.headlineLarge)
-                    Text("The block on $app has ended.", style = MaterialTheme.typography.bodyLarge)
+                SkyText {
+                    Headline("You held\nyour ground.")
+                    Text("The block on $app has ended.", style = skyStyle)
                 }
             },
             bottom = {
                 Choices {
-                    Button(onClick = actions.close, modifier = Modifier.fillMaxWidth().heightIn(min = ButtonHeight)) { Text("Stay away anyway") }
+                    ActionButton("Stay away anyway", Modifier.fillMaxWidth(), onClick = actions.close)
                     OtherButton(actions.openApp) { Text("Open $app") }
                 }
             },
@@ -214,21 +210,23 @@ private fun BlockedPage(ui: BlockUi.Blocked, zone: TimeZone, clockNow: () -> Lon
         return
     }
     val (title, body) = blockText(ui, ui.until?.let { formatWhen(it, now, zone, is24h) })
+    val countdown = ui.until?.minus(now)?.takeIf { it in 1..(6 * 3_600_000L) }
     // Another suggestion each time the screen comes up, but the same one while it's open.
     val nudge = rememberSaveable(ui.packageName, ui.until) { Nudges[((clockNow() / 60_000L) % Nudges.size).toInt()] }
-    GiantPage(
-        trees,
+    ScenePage(
+        Moment.BIGGER,
+        face = face,
         top = {
-            SkyText(ui) {
-                Text(title, style = MaterialTheme.typography.headlineLarge)
-                if (ui.until != null && ui.until - now in 1..(6 * 3_600_000L)) BigNumber(formatCountdown(ui.until - now))
-                Text(body, style = MaterialTheme.typography.bodyLarge)
-                Text("Instead: $nudge", style = MaterialTheme.typography.bodyLarge)
+            SkyText {
+                Headline(blockMessage(ui), max = 84.dp)
+                Text(title, style = skyStyle, fontWeight = FontWeight.Bold)
+                Text(if (countdown != null) "$body ${formatCountdown(countdown)} to go." else body, style = skyStyle)
+                Text("Instead: $nudge", style = skyStyle)
             }
         },
         bottom = {
             Choices {
-                CloseButton(app, ui.resistCoins, actions.close)
+                WalkAwayButton(ui.resistCoins, actions.close)
                 if (ui.strict) {
                     Text("Strict mode can't be skipped.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = Gaps.s))
                 } else if (ui.breakOptions.isNotEmpty()) {
@@ -238,7 +236,7 @@ private fun BlockedPage(ui: BlockUi.Blocked, zone: TimeZone, clockNow: () -> Lon
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(AppIcons.Coin, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                        Icon(AppIcons.Coin, contentDescription = null, tint = LocalGameColors.current.coin, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(Gaps.xs))
                         Text("You have ${ui.coins} ${if (ui.coins == 1L) "coin" else "coins"}", style = MaterialTheme.typography.bodyMedium)
                     }
@@ -246,6 +244,13 @@ private fun BlockedPage(ui: BlockUi.Blocked, zone: TimeZone, clockNow: () -> Lon
             }
         },
     )
+}
+
+/** The message on a blocked app. The app is named, so it's clear who is facing whom. */
+internal fun blockMessage(ui: BlockUi.Blocked): String = when (ui.reason) {
+    BlockReason.STRICT_GUARD -> "Hold\nthe line."
+    BlockReason.SHORTS -> "You're\nbigger than\nthe feed."
+    else -> "You're\nbigger than\n${ui.appLabel}."
 }
 
 /** Why the app is blocked, as a title and a sentence. [until] is when it opens again, such as "9:15 PM" or "tomorrow 7:00 AM". */
@@ -273,14 +278,15 @@ internal fun blockText(ui: BlockUi.Blocked, until: String?): Pair<String, String
 private val QuickIntentions = listOf("Reply to someone", "Look something up", "Post something", "Just bored")
 
 @Composable
-private fun IntentionPage(ui: BlockUi.Intention, clockNow: () -> Long, actions: BlockActions, trees: Int) {
+private fun IntentionPage(ui: BlockUi.Intention, clockNow: () -> Long, actions: BlockActions) {
     var text by rememberSaveable { mutableStateOf("") }
     val wait = secondsLeft(ui.pauseSeconds ?: 0, visibleFor(clockNow))
-    GiantPage(
-        trees,
+    ScenePage(
+        Moment.BIGGER,
+        face = rememberAppFace(ui.packageName, ui.appLabel),
         top = {
-            SkyText(ui) {
-                Text("Why are you opening ${ui.appLabel}?", style = MaterialTheme.typography.headlineMedium)
+            SkyText {
+                Headline("You decide.\nWhy ${ui.appLabel}?", max = 64.dp)
                 val limits = buildList {
                     if (ui.opensPerDay != null && ui.opensLeft != null) add("${ui.opensLeft} of ${plural(ui.opensPerDay, "open")} left today")
                     add("${plural(ui.minutesPerOpen, "minute")} per open")
@@ -304,9 +310,7 @@ private fun IntentionPage(ui: BlockUi.Intention, clockNow: () -> Long, actions: 
         },
         bottom = {
             Choices {
-                Button(onClick = actions.close, modifier = Modifier.fillMaxWidth().heightIn(min = ButtonHeight)) {
-                    Text(if (ui.resistCoins > 0) "Never mind  ·  +${plural(ui.resistCoins, "coin")}" else "Never mind")
-                }
+                WalkAwayButton(ui.resistCoins, actions.close)
                 OtherButton({ actions.open(text.trim()) }, enabled = text.isNotBlank() && wait == 0) {
                     Text(if (wait > 0) "Open in ${wait}s" else "Open for ${ui.minutesPerOpen} min")
                 }
@@ -319,45 +323,38 @@ private const val BREATHE_IN_MS = 4_000
 private const val BREATH_MS = 10_000
 
 @Composable
-private fun PausePage(ui: BlockUi.Pause, clockNow: () -> Long, actions: BlockActions, trees: Int) {
+private fun PausePage(ui: BlockUi.Pause, clockNow: () -> Long, actions: BlockActions) {
     val elapsed = visibleFor(clockNow)
     val left = secondsLeft(ui.seconds, elapsed)
     val app = ui.appLabel
     val verse = ui.verse
     val breath = rememberBreath()
-    GiantPage(
-        trees,
+    ScenePage(
+        Moment.BREATHE,
         breath = { breath.value },
         top = {
-            SkyText(ui) {
+            SkyText {
                 if (verse != null) {
-                    Text(verse.text, style = MaterialTheme.typography.titleMedium.copy(fontSize = 19.sp, lineHeight = 26.sp))
-                    Text(verse.reference, style = MaterialTheme.typography.bodyMedium)
+                    // Long ones stay short enough to leave the sun its place.
+                    Text(verse.text, style = MaterialTheme.typography.headlineSmall)
+                    Text(verse.reference, style = MaterialTheme.typography.titleMedium)
                 } else {
-                    Text(
-                        when {
-                            left == 0 -> "Still want to open $app?"
-                            elapsed % BREATH_MS < BREATHE_IN_MS -> "Breathe in"
-                            else -> "Breathe out"
-                        },
-                        style = MaterialTheme.typography.headlineLarge,
-                    )
+                    Headline(if (left > 0) "Breathe.\nYou choose." else "Your move.\nYou choose.", max = 84.dp)
                 }
-                // Screen readers get the wait from the button below.
-                if (left > 0) BigNumber("$left", Modifier.clearAndSetSemantics {})
                 Text(
-                    when (ui.opensToday) {
-                        0 -> "Not opened yet today"
-                        1 -> "Opened once today"
-                        else -> "Opened ${ui.opensToday} times today"
+                    when {
+                        left == 0 -> openedText(ui.opensToday)
+                        elapsed % BREATH_MS < BREATHE_IN_MS -> "Breathe in"
+                        else -> "Breathe out"
                     },
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = skyStyle,
+                    fontWeight = FontWeight.SemiBold,
                 )
             }
         },
         bottom = {
             Choices {
-                CloseButton(app, ui.resistCoins, actions.close)
+                WalkAwayButton(ui.resistCoins, actions.close)
                 OtherButton(
                     actions.openAfterPause,
                     // Screen readers hear when the wait is over, not every second of it.
@@ -371,7 +368,32 @@ private fun PausePage(ui: BlockUi.Pause, clockNow: () -> Long, actions: BlockAct
     )
 }
 
-/** The giant's breath, 0 to 1: in for 4 seconds and out for 6. Stays still when the system's animations are turned off. */
+private fun openedText(times: Int) = when (times) {
+    0 -> "Not opened yet today"
+    1 -> "Opened once today"
+    else -> "Opened $times times today"
+}
+
+/** A focus session just ended the way it was meant to. */
+@Composable
+fun WonPage(minutes: Int, xp: Int, coins: Int, face: AppFace?, again: () -> Unit, done: () -> Unit) = ScenePage(
+    Moment.WON,
+    face = face,
+    top = {
+        SkyText {
+            Headline("You took\nback $minutes\nminutes.")
+            Text("+$xp XP and +${plural(coins, "coin")}. This giant's down.", style = skyStyle, fontWeight = FontWeight.SemiBold)
+        }
+    },
+    bottom = {
+        Choices {
+            ActionButton("Take back $minutes more", Modifier.fillMaxWidth(), onClick = again)
+            OtherButton(done) { Text("Done") }
+        }
+    },
+)
+
+/** The sun's breath, 0 to 1: in for 4 seconds and out for 6. Stays still when the system's animations are turned off. */
 @Composable
 private fun rememberBreath(): State<Float> = rememberInfiniteTransition().animateFloat(
     initialValue = 0f,

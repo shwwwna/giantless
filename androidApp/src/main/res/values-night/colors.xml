@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Home screen widget in dark mode: DarkScene in Theme.kt. -->
-    <color name="widget_sky">#0A2731</color>
-    <color name="widget_sky_stirring">#2F1F3D</color>
-    <color name="widget_sky_awake">#421918</color>
-    <color name="widget_text">#E2F1EA</color>
+    <!-- Home screen widget in dark mode: NightScene in Theme.kt. -->
+    <color name="widget_sky">#0B1D3A</color>
+    <color name="widget_sky_low">#3A6C93</color>
+    <color name="widget_sky_close">#2B1838</color>
+    <color name="widget_sky_close_low">#B4583F</color>
+    <color name="widget_sky_over">#110F2C</color>
+    <color name="widget_sky_over_low">#7C3D66</color>
+    <color name="widget_text">#FFFFFF</color>
+    <color name="widget_ground">#0C1A30</color>
 </resources>

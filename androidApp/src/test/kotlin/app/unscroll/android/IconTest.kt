@@ -15,7 +15,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
-import app.unscroll.ui.giant.drawAppIcon
+import app.unscroll.ui.scene.drawAppIcon
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -84,12 +84,12 @@ class IconTest {
     }
 
     /** Android tints this one white, so anything drawn must be see-through or solid. */
-    @Test fun notificationIconHasEyes() {
+    @Test fun notificationIconIsSolidOnClear() {
         val bitmap = Bitmap.createBitmap(240, 240, Bitmap.Config.ARGB_8888)
         context.getDrawable(R.drawable.ic_stat_unscroll)!!.apply { setBounds(0, 0, 240, 240) }.draw(Canvas(bitmap))
-        assertEquals(255, Color.alpha(bitmap.getPixel(120, 120)))
-        assertEquals(0, Color.alpha(bitmap.getPixel(76, 166)))
-        assertEquals(0, Color.alpha(bitmap.getPixel(164, 166)))
+        assertEquals("cloak", 255, Color.alpha(bitmap.getPixel(165, 120)))
+        assertEquals("between the legs", 0, Color.alpha(bitmap.getPixel(151, 215)))
+        assertEquals("sky", 0, Color.alpha(bitmap.getPixel(40, 60)))
     }
 
     private fun far(a: Int, b: Int) = abs(Color.red(a) - Color.red(b)) + abs(Color.green(a) - Color.green(b)) + abs(Color.blue(a) - Color.blue(b)) > 90

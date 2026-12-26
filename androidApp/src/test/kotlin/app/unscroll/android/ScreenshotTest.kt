@@ -1,20 +1,17 @@
 package app.unscroll.android
 
-import app.unscroll.ui.onboarding.BlockingStep
-import app.unscroll.ui.onboarding.WelcomePage
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.Modifier
-import androidx.compose.material3.Surface
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.Arrangement
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertContentDescriptionContains
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsEnabled
@@ -27,8 +24,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import app.unscroll.ui.components.DayChips
-import app.unscroll.ui.components.SwitchRow
+import androidx.compose.ui.unit.dp
 import app.unscroll.data.JarEntryEntity
 import app.unscroll.data.JarReason
 import app.unscroll.data.RedemptionEntity
@@ -46,15 +42,21 @@ import app.unscroll.platform.PermissionState
 import app.unscroll.ui.block.BlockActions
 import app.unscroll.ui.block.BlockScreen
 import app.unscroll.ui.block.BlockUi
+import app.unscroll.ui.block.WonPage
+import app.unscroll.ui.components.DayChips
+import app.unscroll.ui.components.SwitchRow
 import app.unscroll.ui.focus.FocusActions
 import app.unscroll.ui.focus.FocusScreen
 import app.unscroll.ui.focus.FocusState
 import app.unscroll.ui.focus.LimitUi
 import app.unscroll.ui.focus.ScheduleUi
+import app.unscroll.ui.onboarding.BlockingStep
+import app.unscroll.ui.onboarding.WelcomePage
 import app.unscroll.ui.rewards.JarUi
 import app.unscroll.ui.rewards.RewardsActions
 import app.unscroll.ui.rewards.RewardsScreen
 import app.unscroll.ui.rewards.RewardsState
+import app.unscroll.ui.scene.rememberAppFace
 import app.unscroll.ui.settings.SettingsActions
 import app.unscroll.ui.settings.SettingsScreen
 import app.unscroll.ui.settings.SettingsState
@@ -73,6 +75,7 @@ import app.unscroll.ui.today.SessionUi
 import app.unscroll.ui.today.TodayActions
 import app.unscroll.ui.today.TodayScreen
 import app.unscroll.ui.today.TodayState
+import java.io.File
 import kotlinx.datetime.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -82,7 +85,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
 
 /**
  * Renders each screen with sample data to PNG files (build/screenshots). This checks that the UI composes and
@@ -145,11 +147,11 @@ class ScreenshotTest {
 
     @Test fun todayDark() = shot("02-today-dark") { TodayScreen(today, TodayActions()) }
 
-    @Test fun todayAsleep() = shot("30-today-asleep") { TodayScreen(today.copy(usedMs = 38 * min, streak = 31, lives = 3), TodayActions()) }
+    @Test fun todayAhead() = shot("30-today-ahead") { TodayScreen(today.copy(usedMs = 38 * min, streak = 31, lives = 3), TodayActions()) }
 
-    @Test fun todayAwake() = shot("31-today-awake") { TodayScreen(today.copy(usedMs = 154 * min, streak = 0, lives = 0), TodayActions()) }
+    @Test fun todayOver() = shot("31-today-over") { TodayScreen(today.copy(usedMs = 154 * min, streak = 0, lives = 0), TodayActions()) }
 
-    @Test fun todayAwakeDark() = shot("32-today-awake-dark") { TodayScreen(today.copy(usedMs = 154 * min, missingPermissions = true), TodayActions()) }
+    @Test fun todayOverDark() = shot("32-today-over-dark") { TodayScreen(today.copy(usedMs = 154 * min, missingPermissions = true), TodayActions()) }
 
     @Test fun todayUnknown() = shot("33-today-unknown") { TodayScreen(TodayState(usageError = true, loading = false), TodayActions()) }
 
@@ -160,6 +162,25 @@ class ScreenshotTest {
     }
 
     @Test fun todayTablet() = tablet("35-today-tablet") { TodayScreen(today, TodayActions()) }
+
+    @Test fun todayAheadDark() = shot("49-today-ahead-dark") { TodayScreen(today.copy(usedMs = 38 * min, streak = 31, lives = 3), TodayActions()) }
+
+    @Test fun won() = shot("50-won") { WonPage(25, 12, 5, rememberAppFace("com.instagram.android", "Instagram"), {}, {}) }
+
+    @Test fun wonDark() = shot("51-won-dark") { WonPage(90, 45, 18, rememberAppFace("com.instagram.android", "Instagram"), {}, {}) }
+
+    /** A name that is far longer than the line, on the smallest phone. */
+    @Test @Config(qualifiers = "w320dp-h568dp-xhdpi")
+    fun blockLongNameSmallPhone() {
+        RuntimeEnvironment.setFontScale(1.5f)
+        shot("52-block-long-small-font-150") {
+            BlockScreen(blocked.copy(appLabel = "Samsung Internet Browser", reason = BlockReason.DAILY_LIMIT, dailyLimitMinutes = 30), TimeZone.UTC, { now }, BlockActions())
+        }
+    }
+
+    @Test fun blockTablet() = tablet("53-block-tablet") { BlockScreen(blocked, TimeZone.UTC, { now }, BlockActions()) }
+
+    @Test fun blockEnded() = shot("54-block-ended-dark") { BlockScreen(blocked.copy(until = now - 1), TimeZone.UTC, { now }, BlockActions()) }
 
     @Test fun welcome() = shot("36-welcome") { WelcomePage {} }
 
@@ -375,26 +396,21 @@ class ScreenshotTest {
         )
     }
 
-    @Test fun block() = shot("08-block") {
-        BlockScreen(
-            BlockUi.Blocked(
-                packageName = "com.instagram.android",
-                appLabel = "Instagram",
-                reason = BlockReason.FOCUS_SESSION,
-                until = now + 25 * min + 9_000,
-                strict = false,
-                scheduleName = null,
-                breakOptions = GameRules.BREAK_OPTIONS,
-                coins = 85,
-                resistCoins = 1,
-                dailyLimitMinutes = null,
-                opensPerDay = null,
-            ),
-            TimeZone.UTC,
-            { now },
-            BlockActions(),
-        )
-    }
+    @Test fun block() = shot("08-block") { BlockScreen(blocked, TimeZone.UTC, { now }, BlockActions()) }
+
+    private val blocked = BlockUi.Blocked(
+        packageName = "com.instagram.android",
+        appLabel = "Instagram",
+        reason = BlockReason.FOCUS_SESSION,
+        until = now + 25 * min + 9_000,
+        strict = false,
+        scheduleName = null,
+        breakOptions = GameRules.BREAK_OPTIONS,
+        coins = 85,
+        resistCoins = 1,
+        dailyLimitMinutes = null,
+        opensPerDay = null,
+    )
 
     @Test fun intention() = shot("09-intention") {
         BlockScreen(
@@ -457,7 +473,7 @@ class ScreenshotTest {
         rule.setContent { UnscrollTheme { BlockScreen(pause, TimeZone.UTC, ticking, BlockActions(close = { closed++ }, openAfterPause = { opened++ })) } }
         rule.mainClock.advanceTimeBy(9_000)
         rule.onNodeWithText("Open Instagram in", substring = true).assertIsNotEnabled()
-        rule.onNodeWithText("Close Instagram", substring = true).assertIsEnabled().performClick()
+        rule.onNodeWithText("Walk away", substring = true).assertIsEnabled().performClick()
         rule.mainClock.advanceTimeBy(1_500)
         rule.onNodeWithText("Open Instagram").assertIsEnabled().performClick()
         rule.mainClock.advanceTimeBy(100)

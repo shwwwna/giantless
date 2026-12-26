@@ -20,11 +20,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
@@ -52,12 +52,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.unscroll.AppGraph
 import app.unscroll.core.DAY_MS
 import app.unscroll.core.MINUTE_MS
@@ -72,8 +72,12 @@ import app.unscroll.platform.PermissionState
 import app.unscroll.ui.apps.KnownDistractingApps
 import app.unscroll.ui.apps.PickerApp
 import app.unscroll.ui.apps.loadPickerApps
+import app.unscroll.ui.block.Choices
+import app.unscroll.ui.block.SkyText
 import app.unscroll.ui.components.ALLOW_RESTRICTED_SETTINGS_STEPS
+import app.unscroll.ui.components.ActionButton
 import app.unscroll.ui.components.AppIcon
+import app.unscroll.ui.components.Headline
 import app.unscroll.ui.components.Stepper
 import app.unscroll.ui.components.StepperRow
 import app.unscroll.ui.components.SwitchRow
@@ -81,15 +85,14 @@ import app.unscroll.ui.components.ThinProgress
 import app.unscroll.ui.components.UCard
 import app.unscroll.ui.components.launch
 import app.unscroll.ui.components.rememberResumeKey
-import app.unscroll.ui.giant.BrandLogo
-import app.unscroll.ui.giant.GiantPage
+import app.unscroll.ui.scene.BrandLogo
+import app.unscroll.ui.scene.Moment
+import app.unscroll.ui.scene.ScenePage
 import app.unscroll.ui.shorts.TikTokPackages
 import app.unscroll.ui.theme.AppIcons
 import app.unscroll.ui.theme.Gaps
 import app.unscroll.ui.theme.LocalGameColors
 import app.unscroll.ui.theme.LocalScene
-import app.unscroll.ui.theme.domeShape
-import app.unscroll.ui.theme.headingStyle
 
 private enum class Step { WELCOME, USAGE, GOAL, APPS, SHORTS, BLOCKING, RELIABILITY, JAR, DONE }
 
@@ -183,7 +186,7 @@ fun OnboardingRoute(graph: AppGraph) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().navigationBarsPadding()) {
         ThinProgress(
             stepIndex.toFloat() / (steps.size - 1),
-            MaterialTheme.colorScheme.primary,
+            LocalScene.current.cloak,
             Modifier.padding(horizontal = Gaps.screen, vertical = Gaps.m).semantics { contentDescription = "Step $stepIndex of ${steps.size - 1}" },
         )
         // key: each step starts at the top, instead of where the one before was scrolled to.
@@ -244,33 +247,34 @@ fun OnboardingRoute(graph: AppGraph) {
             if (stepIndex > 0) TextButton(onClick = ::back) { Text("Back") }
             Spacer(Modifier.weight(1f))
             when (step) {
-                Step.USAGE -> if (perms.usageAccess) Button(onClick = ::next) { Text("Continue") } else {
+                Step.USAGE -> if (perms.usageAccess) ActionButton("Continue", onClick = ::next) else {
                     TextButton(onClick = ::next) { Text("Skip") }
                     Spacer(Modifier.width(Gaps.s))
-                    Button(onClick = platform::openUsageAccessSettings) { Text("Grant access") }
+                    ActionButton("Grant access", onClick = platform::openUsageAccessSettings)
                 }
-                Step.BLOCKING -> if (perms.canBlock) Button(onClick = ::next) { Text("Continue") } else {
+                Step.BLOCKING -> if (perms.canBlock) ActionButton("Continue", onClick = ::next) else {
                     TextButton(onClick = ::next) { Text("Skip") }
                     Spacer(Modifier.width(Gaps.s))
-                    Button(onClick = if (perms.accessibilityOffered) platform::openAccessibilitySettings else platform::openOverlaySettings) { Text("Open settings") }
+                    ActionButton("Open settings", onClick = if (perms.accessibilityOffered) platform::openAccessibilitySettings else platform::openOverlaySettings)
                 }
-                Step.APPS -> Button(onClick = ::next) { Text("Continue (${selected.orEmpty().size})") }
-                Step.DONE -> Button(onClick = ::finish, enabled = !finishing) { Text("Start") }
-                else -> Button(onClick = ::next) { Text("Continue") }
+                Step.APPS -> ActionButton("Continue (${selected.orEmpty().size})", onClick = ::next)
+                Step.DONE -> ActionButton("Start", enabled = !finishing, onClick = ::finish)
+                else -> ActionButton("Continue", onClick = ::next)
             }
         }
     }
 }
 
 /** Without an [icon], the giant itself. */
+/** The message of a step in the loud voice, then what it means in plain words. */
 @Composable
 private fun StepHeader(icon: ImageVector?, title: String, body: String) {
     if (icon == null) BrandLogo(72.dp) else Box(
-        Modifier.size(60.dp).clip(domeShape(28, 14)).background(LocalScene.current.sun),
+        Modifier.size(56.dp).clip(CircleShape).background(LocalScene.current.cloak),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, contentDescription = null, tint = LocalScene.current.onSun, modifier = Modifier.size(30.dp)) }
-    Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
-    Text(body, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    ) { Icon(icon, contentDescription = null, tint = LocalScene.current.onCloak, modifier = Modifier.size(28.dp)) }
+    Headline(title, max = 60.dp)
+    Text(body, style = MaterialTheme.typography.bodyLarge)
 }
 
 @Composable
@@ -297,29 +301,22 @@ private fun Numbered(lines: List<String>) {
 
 @Composable
 fun WelcomePage(onStart: () -> Unit) {
-    GiantPage(
-        trees = 3,
+    ScenePage(
+        Moment.STAND,
         top = {
-            Column(
-                Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = Gaps.xl, vertical = Gaps.xl),
-                verticalArrangement = Arrangement.spacedBy(Gaps.m),
-            ) {
-                Text("Giantless", style = headingStyle)
-                Text("Let the giant sleep.", style = MaterialTheme.typography.displaySmall, modifier = Modifier.semantics { heading() })
+            SkyText {
+                Headline("Stand up\nto your\ngiants.", max = 104.dp)
                 Text(
-                    "Your screen time is a giant. Stay under your goal and it sleeps, and trees grow on it. Go over, and it wakes.",
-                    style = MaterialTheme.typography.bodyLarge,
+                    "Your apps are built to hold you.\nYou're built to walk away.",
+                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = 19.sp, lineHeight = 26.sp),
+                    fontWeight = FontWeight.SemiBold,
                 )
             }
         },
         bottom = {
-            Column(
-                Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = Gaps.xl, vertical = Gaps.l),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(Gaps.m),
-            ) {
+            Choices {
+                ActionButton("Take back my time", Modifier.fillMaxWidth(), onClick = onStart)
                 Text("No account. Your data stays on this phone.", style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
-                Button(onClick = onStart, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) { Text("Get started") }
             }
         },
     )
@@ -329,7 +326,7 @@ fun WelcomePage(onStart: () -> Unit) {
 private fun UsageStep(granted: Boolean) {
     StepHeader(
         AppIcons.BarChart,
-        "See your screen time",
+        "See what\nthey take.",
         "Giantless reads Android's usage statistics to measure your screen time and score your days. Nothing leaves this phone.",
     )
     if (granted) Granted("Usage access is on") else Numbered(
@@ -339,7 +336,7 @@ private fun UsageStep(granted: Boolean) {
 
 @Composable
 private fun GoalStep(loaded: Boolean, granted: Boolean, avgMs: Long?, goal: Int, onGoal: (Int) -> Unit) {
-    StepHeader(AppIcons.Timer, "Your daily goal", "Stay under it to grow your streak. You can change it any time.")
+    StepHeader(AppIcons.Timer, "Draw\nyour line.", "This is your daily screen-time goal. Stay under it and every day counts. You can change it any time.")
     UCard {
         when {
             !loaded -> Row(verticalAlignment = Alignment.CenterVertically) {
@@ -386,8 +383,8 @@ private fun AppsStep(apps: List<PickerApp>?, selected: List<String>, onToggle: (
             Column(verticalArrangement = Arrangement.spacedBy(Gaps.m)) {
                 StepHeader(
                     AppIcons.Apps,
-                    "Which apps pull you in?",
-                    "These get blocked during focus sessions and schedules. Popular feed apps are pre-selected. Most used are at the top.",
+                    "Name your\ngiants.",
+                    "Which apps pull you in? These get blocked during focus sessions and schedules. Popular feed apps are pre-selected. Most used are at the top.",
                 )
                 Spacer(Modifier.height(Gaps.s))
             }
@@ -429,8 +426,8 @@ private fun ShortsStep(
 ) {
     StepHeader(
         AppIcons.Video,
-        "Block Shorts and Reels",
-        "Giantless backs out of short-video feeds the moment they open. Messages, search and the rest of each app keep working.",
+        "Cut off\nthe feed.",
+        "Giantless backs out of Shorts and Reels the moment they open. Messages, search and the rest of each app keep working.",
     )
     UCard {
         SwitchRow("Block short videos", null, shortsOn, onChange = onShorts)
@@ -473,9 +470,9 @@ private fun ShortsStep(
 fun BlockingStep(perms: PermissionState, sdkInt: Int, openAppInfo: () -> Unit, openOverlay: () -> Unit) {
     StepHeader(
         AppIcons.Shield,
-        "Turn on blocking",
-        if (!perms.accessibilityOffered) "Giantless checks which app is open and shows a block or pause screen over the ones you choose. It can't see what's inside your apps, and sends nothing anywhere."
-        else "Giantless uses Android's accessibility service to see which app is open and to back out of Shorts and Reels. It only acts on apps you block, and sends nothing anywhere.",
+        "Get the\nupper hand.",
+        if (!perms.accessibilityOffered) "This turns on blocking. Giantless checks which app is open and shows a block or pause screen over the ones you choose. It can't see what's inside your apps, and sends nothing anywhere."
+        else "This turns on blocking. Giantless uses Android's accessibility service to see which app is open and to back out of Shorts and Reels. It only acts on apps you block, and sends nothing anywhere.",
     )
     if (perms.canBlock) {
         Granted("Blocking is on")
@@ -519,7 +516,7 @@ private fun ReliabilityStep(
     onBattery: () -> Unit,
     onAdmin: () -> Unit,
 ) {
-    StepHeader(AppIcons.Phone, "Keep it reliable", "Optional, but these make blocking and reminders work the way you expect.")
+    StepHeader(AppIcons.Phone, "Make it\nhold.", "Optional, but these make blocking and reminders work the way you expect.")
     UCard {
         OptionRow("Notifications", "Session timer, goal heads-up and daily results", notifications, onNotifications)
         HorizontalDivider(Modifier.padding(vertical = Gaps.xs))
@@ -553,8 +550,8 @@ private fun JarStep(
 ) {
     StepHeader(
         AppIcons.Savings,
-        "Put money on it?",
-        "Optional. Giantless can't move money. When you miss your goal, it adds an amount to a jar and reminds you to pay it to whoever you choose.",
+        "Raise\nthe stakes.",
+        "Put money on it? This is optional, and Giantless can't move money. When you miss your goal, it adds an amount to a jar and reminds you to pay it to whoever you choose.",
     )
     UCard {
         SwitchRow("Use the honor jar", "Lives protect your streak, not the jar", on, onChange = onToggle)
@@ -578,7 +575,7 @@ private fun JarStep(
 
 @Composable
 private fun DoneStep(goal: Int, appCount: Int, shortsText: String?, stakeText: String?, essentialsMissing: Boolean) {
-    StepHeader(null, "The giant's asleep", "Here's your plan to keep it that way.")
+    StepHeader(null, "You're ready.\nStand up.", "Here's your plan. The giants don't get a say.")
     UCard {
         Summary(AppIcons.Timer, "Daily goal", formatMinutes(goal))
         Summary(AppIcons.Apps, "Distracting apps", "$appCount")

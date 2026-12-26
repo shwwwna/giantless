@@ -21,80 +21,87 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import app.unscroll.domain.game.GiantMood
+import app.unscroll.domain.game.Footing
 import app.unscroll.resources.Res
+import app.unscroll.resources.bigshoulders_black
+import app.unscroll.resources.bigshoulders_extrabold
 import app.unscroll.resources.figtree_bold
 import app.unscroll.resources.figtree_medium
 import app.unscroll.resources.figtree_regular
 import app.unscroll.resources.figtree_semibold
-import app.unscroll.resources.unbounded_extrabold
-import app.unscroll.ui.giant.GiantColors
 import org.jetbrains.compose.resources.Font
 
-// The palette is a landscape: pine for the giant, mint for a calm sky, one yellow for the sun. See DESIGN.md.
-private val Pine = Color(0xFF0F4A40)
-private val Ink = Color(0xFF0B332C)
-private val Mint = Color(0xFFD9F7EB)
-private val Sun = Color(0xFFFFD768)
+// The palette is a mountain at first light: navy for the ground you stand on, orange for you. See DESIGN.md.
+private val Ink = Color(0xFF0E1F38)
+private val Cloak = Color(0xFFFF6A2B)
 
-private val Light = lightColorScheme(
-    primary = Color(0xFF0F5A4C),
+/** Pages you visit to set things up, in light mode. */
+private val Paper = lightColorScheme(
+    primary = Color(0xFF1B5689),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFC9EFE1),
+    primaryContainer = Color(0xFFD3E6F5),
     onPrimaryContainer = Ink,
-    secondary = Color(0xFF4A625B),
+    secondary = Color(0xFF4A5D78),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFD3E9DE),
+    secondaryContainer = Color(0xFFD9E5F0),
     onSecondaryContainer = Ink,
-    tertiary = Color(0xFF8A4F00),
+    tertiary = Color(0xFF9A3B0B),
     onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFFFE3B3),
-    onTertiaryContainer = Color(0xFF2C1600),
-    error = Color(0xFFB3301C),
-    background = Color(0xFFF1F7F0),
+    tertiaryContainer = Color(0xFFFFE1CC),
+    onTertiaryContainer = Color(0xFF3A1500),
+    error = Color(0xFFB3261E),
+    background = Color(0xFFF2F6FA),
     onBackground = Ink,
-    surface = Color(0xFFF1F7F0),
+    surface = Color(0xFFF2F6FA),
     onSurface = Ink,
-    surfaceVariant = Color(0xFFDCE9E1),
-    onSurfaceVariant = Color(0xFF4A625B),
+    surfaceVariant = Color(0xFFDCE5EE),
+    onSurfaceVariant = Color(0xFF4A5D78),
     surfaceContainerLowest = Color.White,
-    surfaceContainerLow = Color(0xFFEAF3EB),
-    surfaceContainer = Color(0xFFE6F0E8),
-    surfaceContainerHigh = Color(0xFFDCE9E1),
-    surfaceContainerHighest = Color(0xFFD3E2DA),
-    outline = Color(0xFF6B7F78),
-    outlineVariant = Color(0xFFC4D5CC),
+    surfaceContainerLow = Color(0xFFECF2F8),
+    surfaceContainer = Color(0xFFE7EEF5),
+    surfaceContainerHigh = Color(0xFFDFE8F0),
+    surfaceContainerHighest = Color(0xFFD6E1EB),
+    outline = Color(0xFF6A7B92),
+    outlineVariant = Color(0xFFC3D0DD),
+    inverseSurface = Color(0xFF12294A),
+    inverseOnSurface = Color.White,
 )
 
-private val Dark = darkColorScheme(
-    primary = Color(0xFF7FDCC0),
-    onPrimary = Color(0xFF06201B),
-    primaryContainer = Color(0xFF17473E),
-    onPrimaryContainer = Color(0xFFC9F2E3),
-    secondary = Color(0xFFA9C7BC),
-    onSecondary = Color(0xFF14302A),
-    secondaryContainer = Color(0xFF23443B),
-    onSecondaryContainer = Color(0xFFD3E9DE),
-    tertiary = Color(0xFFFFC46B),
-    onTertiary = Color(0xFF402600),
-    tertiaryContainer = Color(0xFF573A0C),
-    onTertiaryContainer = Color(0xFFFFE3B3),
-    error = Color(0xFFFFB4A3),
-    background = Color(0xFF0A1816),
-    onBackground = Color(0xFFE2F1EA),
-    surface = Color(0xFF0A1816),
-    onSurface = Color(0xFFE2F1EA),
-    surfaceVariant = Color(0xFF23403A),
-    onSurfaceVariant = Color(0xFFA3BBB3),
+/** Standing on the ground: every tab, in light mode too, and all pages in dark mode. */
+private fun ground(ground: Color, card: Color, raised: Color) = darkColorScheme(
+    primary = Color(0xFF9CCDF2),
+    onPrimary = Color(0xFF0B2138),
+    primaryContainer = Color(0xFF2C5078),
+    onPrimaryContainer = Color(0xFFD9ECFB),
+    secondary = Color(0xFFB4C6DC),
+    onSecondary = Color(0xFF16283F),
+    secondaryContainer = raised,
+    onSecondaryContainer = Color(0xFFE6EFF9),
+    tertiary = Color(0xFFFFB38A),
+    onTertiary = Color(0xFF481B00),
+    tertiaryContainer = Color(0xFF5C3218),
+    onTertiaryContainer = Color(0xFFFFE1CC),
+    error = Color(0xFFFFB4A8),
+    background = ground,
+    onBackground = Color(0xFFF1F6FC),
+    surface = ground,
+    onSurface = Color(0xFFF1F6FC),
+    surfaceVariant = raised,
+    onSurfaceVariant = Color(0xFFB4C6DC),
     // Cards. Material's own value is darker than the background, which makes them look like holes.
-    surfaceContainerLowest = Color(0xFF132623),
-    surfaceContainerLow = Color(0xFF10201D),
-    surfaceContainer = Color(0xFF10211E),
-    surfaceContainerHigh = Color(0xFF23403A),
-    surfaceContainerHighest = Color(0xFF2B4A43),
-    outline = Color(0xFF7F9890),
-    outlineVariant = Color(0xFF2A433C),
+    surfaceContainerLowest = card,
+    surfaceContainerLow = card,
+    surfaceContainer = card,
+    surfaceContainerHigh = raised,
+    surfaceContainerHighest = raised,
+    outline = Color(0xFF8299B7),
+    outlineVariant = Color(0xFF3D5A80),
+    inverseSurface = Color.White,
+    inverseOnSurface = Ink,
 )
+
+private val DayGround = ground(Color(0xFF12294A), card = Color(0xFF1D3860), raised = Color(0xFF2A4872))
+private val NightGround = ground(Color(0xFF0C1A30), card = Color(0xFF162A47), raised = Color(0xFF223B5E))
 
 /** Accent colors used for game elements, outside the Material scheme. */
 @Immutable
@@ -108,91 +115,140 @@ data class GameColors(
     val bad: Color,
 )
 
-private val LightGame = GameColors(
-    flame = Color(0xFFE65F12), heart = Color(0xFFE5395B), coin = Color(0xFFD99A00), xp = Color(0xFF6A5AE0),
-    good = Color(0xFF0F6B52), warn = Color(0xFFC77700), bad = Color(0xFFC4412A),
+private val PaperGame = GameColors(
+    flame = Color(0xFFD9480F), heart = Color(0xFFD9304F), coin = Color(0xFFB57B00), xp = Color(0xFF5B4BD6),
+    good = Color(0xFF0B6B4A), warn = Color(0xFFB86A00), bad = Color(0xFFBF3322),
 )
-private val DarkGame = GameColors(
-    flame = Color(0xFFFF8A4C), heart = Color(0xFFFF6B86), coin = Color(0xFFFFC94A), xp = Color(0xFFA99BFF),
-    good = Color(0xFF5CCBAA), warn = Color(0xFFFFC46B), bad = Color(0xFFFF8F73),
+private val GroundGame = GameColors(
+    flame = Color(0xFFFF8A4C), heart = Color(0xFFFF7A8C), coin = Color(0xFFFFC94A), xp = Color(0xFFB7A9FF),
+    good = Color(0xFF7FD6B0), warn = Color(0xFFFFC46B), bad = Color(0xFFFF8674),
 )
 
-val LocalGameColors = staticCompositionLocalOf { LightGame }
+val LocalGameColors = staticCompositionLocalOf { PaperGame }
 
+/** One time of day: the sky, the mountains from far to near, and the giant standing among them. */
 @Immutable
-data class Sky(val color: Color, val sun: Color)
+data class Sky(
+    val top: Color,
+    val low: Color,
+    val sun: Color,
+    val far: Color,
+    val mid: Color,
+    val near: Color,
+    val giant: Color,
+    val giantShade: Color,
+    val giantLight: Color,
+    /** Text on this sky. */
+    val ink: Color,
+)
 
-/** The giant's world: what a scene, a pine panel and the buttons on them are painted with. */
+/** The world the hero stands in. */
 @Immutable
 data class SceneColors(
-    val calm: Sky,
-    val stirring: Sky,
-    val awake: Sky,
-    /** Text on any of the skies. */
-    val ink: Color,
-    val giant: GiantColors,
-    /** A panel in the giant's colour, and what's on it. */
-    val panel: Color,
-    val onPanel: Color,
-    /** The one bright action on a panel or on the giant. */
-    val sun: Color,
-    val onSun: Color,
+    val ahead: Sky,
+    val close: Sky,
+    val over: Sky,
+    /** After a win: the brightest morning. */
+    val won: Sky,
+    val ground: Color,
+    val bar: Color,
+    /** The rim of light on the stones. */
+    val stoneRim: Color,
+    /** The hero, and the hero's cloak. Orange is only ever you, or the button that is your next move. */
+    val hero: Color = Ink,
+    val cloak: Color = Cloak,
+    val cloakFold: Color = Color(0xFFD94A12),
+    val sling: Color = Color(0xFFFFF1D0),
+    val onCloak: Color = Ink,
 ) {
-    fun sky(mood: GiantMood): Sky = when (mood) {
-        GiantMood.ASLEEP -> calm
-        GiantMood.STIRRING -> stirring
-        GiantMood.AWAKE -> awake
+    fun sky(footing: Footing): Sky = when (footing) {
+        Footing.AHEAD -> ahead
+        Footing.CLOSE -> close
+        Footing.OVER -> over
     }
 }
 
-val LightScene = SceneColors(
-    calm = Sky(Color(0xFF8EDCC3), Sun),
-    stirring = Sky(Color(0xFFFFC672), Color(0xFFFFF0B8)),
-    awake = Sky(Color(0xFFFF8F73), Color(0xFFFFD9A8)),
-    ink = Ink,
-    giant = GiantColors(body = Pine, eyes = Mint, nose = Color(0xFF2C8372)),
-    panel = Pine,
-    onPanel = Color(0xFFE3F8EE),
-    sun = Sun,
-    onSun = Ink,
-)
-val DarkScene = SceneColors(
-    calm = Sky(Color(0xFF0A2731), Sun),
-    stirring = Sky(Color(0xFF2F1F3D), Color(0xFFFFC46B)),
-    awake = Sky(Color(0xFF421918), Color(0xFFFF9A7A)),
-    ink = Color(0xFFE2F1EA),
-    giant = GiantColors(body = Color(0xFF247C6B), eyes = Mint, nose = Color(0xFF5CBBA5)),
-    panel = Color(0xFF17473E),
-    onPanel = Color(0xFFE3F8EE),
-    sun = Sun,
-    onSun = Ink,
+val DayScene = SceneColors(
+    ahead = Sky(
+        top = Color(0xFF8FC6EA), low = Color(0xFFFDEBCB), sun = Color(0xFFFFF8E4),
+        far = Color(0xFFB4D0E2), mid = Color(0xFF83ABC9), near = Color(0xFF4C7AA3),
+        giant = Color(0xFF7FA5C4), giantShade = Color(0xFF6990B2), giantLight = Color(0xFFA3C1D8), ink = Ink,
+    ),
+    close = Sky(
+        top = Color(0xFFF5A94F), low = Color(0xFFFFE3A8), sun = Color(0xFFFFF6D8),
+        far = Color(0xFFEBB072), mid = Color(0xFFC2805C), near = Color(0xFF7D5159),
+        giant = Color(0xFF9A6660), giantShade = Color(0xFF7F5058), giantLight = Color(0xFFBC8468), ink = Ink,
+    ),
+    over = Sky(
+        top = Color(0xFF1B2452), low = Color(0xFFA2527A), sun = Color(0xFFFFD2A6),
+        far = Color(0xFF6A4C80), mid = Color(0xFF45396F), near = Color(0xFF2A2C5C),
+        giant = Color(0xFF3D3569), giantShade = Color(0xFF2E2A59), giantLight = Color(0xFF5A4A80), ink = Color.White,
+    ),
+    won = Sky(
+        top = Color(0xFFFFC76B), low = Color(0xFFFFF0CB), sun = Color(0xFFFFFBEB),
+        far = Color(0xFFEFC58C), mid = Color(0xFFCE9368), near = Color(0xFF8C5B5C),
+        giant = Color(0xFF9A6660), giantShade = Color(0xFF7F5058), giantLight = Color(0xFFB98060), ink = Ink,
+    ),
+    ground = DayGround.background,
+    bar = Color(0xFF0E2140),
+    stoneRim = Color(0xFF5E82AB),
 )
 
-val LocalScene = staticCompositionLocalOf { LightScene }
+/** The same mountain before the sun is up. */
+val NightScene = SceneColors(
+    ahead = Sky(
+        top = Color(0xFF0B1D3A), low = Color(0xFF3A6C93), sun = Color(0xFFF6E9CB),
+        far = Color(0xFF356084), mid = Color(0xFF264C6E), near = Color(0xFF1A3856),
+        giant = Color(0xFF3A6487), giantShade = Color(0xFF2C5273), giantLight = Color(0xFF5583A6), ink = Color.White,
+    ),
+    close = Sky(
+        top = Color(0xFF2B1838), low = Color(0xFFB4583F), sun = Color(0xFFFFE2B0),
+        far = Color(0xFF8A4A48), mid = Color(0xFF693A47), near = Color(0xFF452A41),
+        giant = Color(0xFF7A4450), giantShade = Color(0xFF5F3546), giantLight = Color(0xFF9A5C5A), ink = Color.White,
+    ),
+    over = Sky(
+        top = Color(0xFF110F2C), low = Color(0xFF7C3D66), sun = Color(0xFFF5BE94),
+        far = Color(0xFF523A6C), mid = Color(0xFF372D5A), near = Color(0xFF212349),
+        giant = Color(0xFF3B3263), giantShade = Color(0xFF2B2650), giantLight = Color(0xFF57477A), ink = Color.White,
+    ),
+    won = Sky(
+        top = Color(0xFF33203F), low = Color(0xFFC46A45), sun = Color(0xFFFFF0CB),
+        far = Color(0xFF9A5449), mid = Color(0xFF743F48), near = Color(0xFF4C2D42),
+        giant = Color(0xFF7A4450), giantShade = Color(0xFF5F3546), giantLight = Color(0xFF9A5C5A), ink = Color.White,
+    ),
+    ground = NightGround.background,
+    bar = Color(0xFF0A1628),
+    stoneRim = Color(0xFF4A6C93),
+)
 
-/** Unbounded for the few big words and numbers on a screen, Figtree for everything you read. */
+val LocalScene = staticCompositionLocalOf { DayScene }
+
+/** Big Shoulders for what the app says out loud, Figtree for everything you read. */
 @Composable
 private fun appTypography(): Typography {
-    val display = FontFamily(Font(Res.font.unbounded_extrabold, FontWeight.ExtraBold))
+    val loud = FontFamily(
+        Font(Res.font.bigshoulders_extrabold, FontWeight.ExtraBold), // Drawn for small sizes.
+        Font(Res.font.bigshoulders_black, FontWeight.Black),
+    )
     val text = FontFamily(
         Font(Res.font.figtree_regular, FontWeight.Normal),
         Font(Res.font.figtree_medium, FontWeight.Medium),
         Font(Res.font.figtree_semibold, FontWeight.SemiBold),
         Font(Res.font.figtree_bold, FontWeight.Bold),
     )
-    return remember(display, text) {
-        fun big(size: Int, line: Int, tracking: Float) =
-            TextStyle(fontFamily = display, fontWeight = FontWeight.ExtraBold, fontSize = size.sp, lineHeight = line.sp, letterSpacing = tracking.em)
+    return remember(loud, text) {
+        fun big(size: Int, line: Int, weight: FontWeight = FontWeight.Black) =
+            TextStyle(fontFamily = loud, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp)
         fun body(size: Int, line: Int, weight: FontWeight = FontWeight.Normal) =
             TextStyle(fontFamily = text, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp)
         Typography(
-            displayLarge = big(60, 64, -0.045f),
-            displayMedium = big(44, 50, -0.045f),
-            displaySmall = big(36, 42, -0.04f),
-            headlineLarge = big(30, 36, -0.035f),
-            headlineMedium = big(26, 32, -0.03f),
-            headlineSmall = big(22, 28, -0.03f),
-            titleLarge = big(20, 26, -0.025f),
+            displayLarge = big(72, 72).copy(letterSpacing = (-0.01).em),
+            displayMedium = big(56, 58),
+            displaySmall = big(44, 46),
+            headlineLarge = big(38, 42),
+            headlineMedium = big(34, 38),
+            headlineSmall = big(28, 32, FontWeight.ExtraBold),
+            titleLarge = big(28, 32, FontWeight.ExtraBold),
             titleMedium = body(17, 22, FontWeight.SemiBold),
             titleSmall = body(15, 20, FontWeight.SemiBold),
             bodyLarge = body(16, 22),
@@ -205,31 +261,55 @@ private fun appTypography(): Typography {
     }
 }
 
-/** The name of a section, and other small words that need the big voice. */
+/** The name of a section, and other small words that need the loud voice. */
 val headingStyle: TextStyle
-    @Composable get() = MaterialTheme.typography.titleLarge.copy(fontSize = 15.sp, lineHeight = 20.sp, letterSpacing = (-0.015).em)
-
-/** Shaped like the giant's head: wide and round on top, nearly square where it meets the ground. */
-fun domeShape(top: Int, bottom: Int) = RoundedCornerShape(top.dp, top.dp, bottom.dp, bottom.dp)
+    @Composable get() = MaterialTheme.typography.titleLarge.copy(fontSize = 23.sp, lineHeight = 27.sp)
 
 private val AppShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(14.dp),
-    medium = domeShape(22, 12),
-    large = domeShape(32, 16),
-    extraLarge = RoundedCornerShape(32.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(30.dp),
 )
 
 @Composable
 fun UnscrollTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    val scheme: ColorScheme = if (darkTheme) Dark else Light
-    CompositionLocalProvider(
-        LocalGameColors provides if (darkTheme) DarkGame else LightGame,
-        LocalScene provides if (darkTheme) DarkScene else LightScene,
+    CompositionLocalProvider(LocalScene provides if (darkTheme) NightScene else DayScene) {
+        Colors(if (darkTheme) NightGround else Paper, if (darkTheme) GroundGame else PaperGame) {
+            MaterialTheme(typography = appTypography(), shapes = AppShapes, content = content)
+        }
+    }
+}
+
+/** For what stands on the ground: dark in both modes, with the scene's sky above it. */
+@Composable
+fun OnGround(content: @Composable () -> Unit) =
+    Colors(if (LocalScene.current.ground == NightScene.ground) NightGround else DayGround, GroundGame, content)
+
+/** Material components inside get colours that suit [sky]. */
+@Composable
+fun OnSky(sky: Sky, content: @Composable () -> Unit) {
+    val quiet = sky.ink.copy(alpha = 0.6f)
+    val scheme = MaterialTheme.colorScheme.copy(
+        primary = sky.ink,
+        onPrimary = sky.top,
+        onBackground = sky.ink,
+        onSurface = sky.ink,
+        onSurfaceVariant = sky.ink,
+        outline = quiet,
+        outlineVariant = quiet,
+        secondaryContainer = sky.ink,
+        onSecondaryContainer = sky.top,
+    )
+    Colors(scheme, LocalGameColors.current, content)
+}
+
+@Composable
+private fun Colors(scheme: ColorScheme, game: GameColors, content: @Composable () -> Unit) {
+    MaterialTheme(colorScheme = scheme) {
         // Black otherwise, also in dark mode, for text that isn't in a Surface or a Card.
-        LocalContentColor provides scheme.onBackground,
-    ) {
-        MaterialTheme(colorScheme = scheme, typography = appTypography(), shapes = AppShapes, content = content)
+        CompositionLocalProvider(LocalGameColors provides game, LocalContentColor provides scheme.onBackground, content = content)
     }
 }
 

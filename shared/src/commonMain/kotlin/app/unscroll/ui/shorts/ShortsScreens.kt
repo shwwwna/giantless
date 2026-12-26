@@ -51,6 +51,7 @@ import app.unscroll.domain.shorts.ShortsMatchKind
 import app.unscroll.domain.shorts.ShortsMatcher
 import app.unscroll.domain.shorts.ShortsTarget
 import app.unscroll.platform.CaptureResult
+import app.unscroll.ui.components.ActionButton
 import app.unscroll.ui.components.AppIcon
 import app.unscroll.ui.components.Banner
 import app.unscroll.ui.components.ConfirmDialog
@@ -278,7 +279,8 @@ fun ShortsRuleEditorRoute(graph: AppGraph, id: Long, prefillPackage: String, pre
             SwitchRow("Only when selected", "For tabs: match only while this tab is the selected one", selectedOnly) { selectedOnly = it }
             SwitchRow("Enabled", null, enabled) { enabled = it }
             OutlinedTextField(note, { note = it }, label = { Text("Note (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            Button(
+            ActionButton(
+                "Save rule",
                 onClick = {
                     val rule = ShortsRuleEntity(
                         id = id,
@@ -296,7 +298,7 @@ fun ShortsRuleEditorRoute(graph: AppGraph, id: Long, prefillPackage: String, pre
                 },
                 enabled = pkg.isNotBlank() && pattern.isNotBlank(),
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Save rule") }
+            )
             Text(
                 "Tip: rules act by pressing Back as soon as they match. Test a new rule by opening the screen it targets.",
                 style = MaterialTheme.typography.bodySmall,

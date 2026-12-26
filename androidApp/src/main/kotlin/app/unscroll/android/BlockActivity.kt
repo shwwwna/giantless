@@ -1,15 +1,12 @@
 package app.unscroll.android
 
 import android.content.Intent
-import android.graphics.Color
 import android.os.Bundle
 import android.os.SystemClock
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
-import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -23,12 +20,13 @@ import app.unscroll.data.ProfileEntity
 import app.unscroll.domain.block.BlockReason
 import app.unscroll.domain.block.PauseVerses
 import app.unscroll.domain.game.GameRules
-import app.unscroll.domain.game.Giant
 import app.unscroll.ui.block.BlockActions
 import app.unscroll.ui.block.BlockScreen
 import app.unscroll.ui.block.BlockUi
 import app.unscroll.ui.components.LocalIs24h
 import app.unscroll.ui.components.LocalPlatform
+import app.unscroll.ui.components.LocalSystemBars
+import app.unscroll.ui.components.SystemBarIcons
 import app.unscroll.ui.components.launch
 import app.unscroll.ui.theme.UnscrollTheme
 import kotlinx.coroutines.launch
@@ -41,9 +39,10 @@ class BlockActivity : ComponentActivity() {
     /** Set once a button has been answered, so a double tap doesn't pay twice for a break or count twice. */
     private var answered = false
 
+    private val icons = SystemBarIcons()
+
     override fun onCreate(savedInstanceState: Bundle?) {
-        // The bottom of these screens is the giant, which is dark in light mode too.
-        enableEdgeToEdge(navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT))
+        drawBehindSystemBars()
         super.onCreate(savedInstanceState)
         request = BlockRequest.from(intent) ?: run {
             finish()
@@ -55,7 +54,10 @@ class BlockActivity : ComponentActivity() {
                 override fun handleOnBackPressed() = close()
             },
         )
-        setContent { Content() }
+        setContent {
+            Content()
+            icons.Apply(this)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -73,7 +75,7 @@ class BlockActivity : ComponentActivity() {
         val profile: ProfileEntity? by graph.repo.profile.collectAsState(initial = null)
         val rules: List<AppRuleEntity> by graph.repo.appRules.collectAsState(initial = emptyList())
         UnscrollTheme {
-            CompositionLocalProvider(LocalPlatform provides app.bridge, LocalIs24h provides app.bridge.is24Hour) {
+            CompositionLocalProvider(LocalPlatform provides app.bridge, LocalIs24h provides app.bridge.is24Hour, LocalSystemBars provides icons) {
                 val p = profile
                 if (p != null) {
                     val label = app.bridge.appLabel(req.packageName)
@@ -130,7 +132,6 @@ class BlockActivity : ComponentActivity() {
                             openAfterPause = { openAfterPause(req.packageName) },
                             openApp = { reopen(req.packageName) },
                         ),
-                        trees = Giant.trees(p.streak),
                     )
                 }
             }

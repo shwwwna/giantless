@@ -6,10 +6,10 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import app.unscroll.ExternalDestination
 import app.unscroll.ui.UnscrollApp
+import app.unscroll.ui.components.SystemBarIcons
 
 class MainActivity : ComponentActivity() {
     private val app get() = UnscrollApplication.from(this)
@@ -21,11 +21,15 @@ class MainActivity : ComponentActivity() {
     private val filePicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { app.bridge.onFilePicked(it) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        drawBehindSystemBars()
         super.onCreate(savedInstanceState)
         // When Android restores the app, it passes the old intent again. Following it would leave the restored page.
         if (savedInstanceState == null) handleIntent(intent)
-        setContent { UnscrollApp(app.graph) }
+        val icons = SystemBarIcons()
+        setContent {
+            UnscrollApp(app.graph, icons)
+            icons.Apply(this)
+        }
     }
 
     override fun onResume() {

@@ -40,6 +40,7 @@ import app.unscroll.domain.usage.UsageSummary
 import app.unscroll.platform.Notifier
 import app.unscroll.platform.UsageProvider
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -133,15 +134,15 @@ class EvaluationService(
                         outcome.milestone?.let { append(" $it-day streak!") }
                     }
                     DayStatus.MISSED -> buildString {
-                        append("${formatDuration(total)} of ${formatDuration(goalMs)}.")
+                        append("Yesterday went over your goal: ${formatDuration(total)} of ${formatDuration(goalMs)}.")
                         if (outcome.lifeUsed) append(" A life saved your ${outcome.state.streak}-day streak.") else append(" Streak reset.")
                         if (outcome.stakeCents > 0) append(" ${formatMoney(outcome.stakeCents, s.currencySymbol)} added to the jar.")
                     }
                     DayStatus.NO_DATA -> "No usage data for that day."
                 }
                 val title = when (outcome.status) {
-                    DayStatus.MET -> "Goal met yesterday 🎉"
-                    DayStatus.MISSED -> "Over your goal yesterday"
+                    DayStatus.MET -> "You held your ground yesterday"
+                    DayStatus.MISSED -> "Get back up. Today is yours."
                     DayStatus.NO_DATA -> "Yesterday"
                 }
                 latest = day to "$title\n$body"
@@ -223,6 +224,9 @@ class SessionService(
     private val repo: Repository,
     private val notifier: Notifier,
 ) {
+    /** The last session that ran to its end, until the app has celebrated it. Not kept when Android stops the app. */
+    val won = MutableStateFlow<SessionEntity?>(null)
+
     suspend fun start(minutes: Int, strict: Boolean, packages: Set<String>?): SessionEntity? =
         repo.startSession(minutes, strict, packages)?.also { notifier.sessionStarted(it.plannedEndAt, it.strict, minutes) }
 
@@ -230,7 +234,7 @@ class SessionService(
     suspend fun endEarly(): Boolean {
         val fee = repo.endSessionEarly() ?: return false
         val feeText = if (fee > 0) formatMoney(fee, repo.settings().currencySymbol) else null
-        notifier.sessionEnded(completed = false, xp = 0, coins = 0, feeText = feeText)
+        notifier.sessionEnded(completed = false, xp = 0, coins = 0, feeText = feeText, minutes = 0)
         return true
     }
 
@@ -238,7 +242,10 @@ class SessionService(
         repo.completeDueSession(
             xpFor = { GameRules.sessionXp(it.plannedMinutes, it.strict) },
             coinsFor = { GameRules.sessionCoins(it.plannedMinutes, it.strict) },
-        )?.also { notifier.sessionEnded(completed = true, xp = it.xp, coins = it.coins, feeText = null) }
+        )?.also {
+            won.value = it
+            notifier.sessionEnded(completed = true, xp = it.xp, coins = it.coins, feeText = null, minutes = it.plannedMinutes)
+        }
 }
 
 data class BlockSnapshot(

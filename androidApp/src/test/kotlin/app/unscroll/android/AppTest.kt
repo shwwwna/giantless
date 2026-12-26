@@ -25,6 +25,7 @@ import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.test.core.app.ApplicationProvider
 import app.unscroll.AppGraph
 import app.unscroll.data.ScheduleEntity
+import app.unscroll.data.SessionEntity
 import app.unscroll.data.UnscrollDatabase
 import app.unscroll.domain.usage.UsageSummary
 import app.unscroll.platform.NoopNotifier
@@ -113,48 +114,48 @@ class AppTest {
     private fun showApp() {
         runBlocking { graph.repo.updateSettings { it.copy(onboardingDone = true) } }
         rule.setContent { UnscrollApp(graph) }
-        await(hasText("The giant's asleep"))
+        await(hasText("Your time\nis yours."))
     }
 
     @Test fun tabsLeadToEveryPage() {
         showApp()
-        await(hasText("1h 18m"))
+        await(hasText("1h 18m left of today's 2h"))
         shot("40-app-today")
         tap("Focus")
         await(hasText("Schedules"))
         rule.onNode(hasText("Focus") and hasClickAction()).assertIsSelected()
         shot("41-app-focus")
         tap("Stats")
-        await(hasText("Last 5 weeks"))
+        await(hasText("Dotted line: your daily goal"))
         tap("Rewards")
         await(hasText("Reward shop"))
         back()
-        await(hasText("The giant's asleep"))
+        await(hasText("Your time\nis yours."))
         rule.onNodeWithContentDescription("Settings").performClick()
         await(hasText("Permissions"))
     }
 
-    @Test fun tappingTheGiantOpensStats() {
+    @Test fun tappingTheValleyOpensStats() {
         showApp()
-        rule.onNode(hasText("The giant's asleep")).performClick()
-        await(hasText("Last 5 weeks"))
+        rule.onNode(hasText("Your time\nis yours.")).performClick()
+        await(hasText("Dotted line: your daily goal"))
     }
 
     @Test fun backInOnboardingGoesOneStepBack() {
         rule.setContent { UnscrollApp(graph) }
-        tap("Get started")
-        await(hasText("See your screen time"))
+        tap("Take back my time")
+        await(hasText("See what\nthey take."))
         shot("42-setup-usage")
         back()
-        await(hasText("Let the giant sleep."))
+        await(hasText("Stand up\nto your\ngiants."))
         assertFalse(rule.activity.isFinishing)
     }
 
     @Test @Config(qualifiers = "+night")
     fun setupIsReadableInTheDark() {
         rule.setContent { UnscrollApp(graph) }
-        tap("Get started")
-        await(hasText("See your screen time"))
+        tap("Take back my time")
+        await(hasText("See what\nthey take."))
         shot("45-setup-usage-dark")
         tap("Continue")
         shot("46-setup-goal-dark")
@@ -166,6 +167,22 @@ class AppTest {
         var color = Color.Black
         rule.setContent { UnscrollTheme { color = LocalContentColor.current } }
         assertTrue(color.luminance() > 0.5f)
+    }
+
+    @Test fun winningASessionIsCelebratedOnce() {
+        showApp()
+        val session = SessionEntity(id = 7, startedAt = 0, plannedEndAt = 25 * 60_000L, strict = false, xp = 12, coins = 5)
+        graph.sessions.won.value = session
+        await(hasText("You took\nback 25\nminutes."))
+        shot("47-won")
+        back()
+        await("gone") { graph.sessions.won.value == null }
+        await(hasText("Your time\nis yours."))
+        graph.sessions.won.value = session
+        tap("Take back 25 more")
+        await("started") { runBlocking { graph.repo.activeSession()?.plannedMinutes == 25 } }
+        await(hasText("You're taking it back"))
+        shot("48-session")
     }
 
     private fun edit(content: @Composable () -> Unit) = StateRestorationTester(rule).also { it.setContent { UnscrollTheme { content() } } }

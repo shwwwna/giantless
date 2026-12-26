@@ -76,7 +76,7 @@ class AndroidNotifier(private val context: Context) : Notifier {
         val until = formatTimeOfDay(minuteOfDay(endsAt, zone), android.text.format.DateFormat.is24HourFormat(context))
         val builder = base(
             CH_SESSION,
-            if (strict) "Strict focus · $minutes min" else "Focus session · $minutes min",
+            if (strict) "Taking back $minutes minutes · Strict" else "Taking back $minutes minutes",
             "Distracting apps are blocked until $until.",
             ExternalDestination.FOCUS,
             ID_SESSION,
@@ -92,18 +92,18 @@ class AndroidNotifier(private val context: Context) : Notifier {
         post(ID_SESSION, builder)
     }
 
-    override fun sessionEnded(completed: Boolean, xp: Int, coins: Int, feeText: String?) {
+    override fun sessionEnded(completed: Boolean, xp: Int, coins: Int, feeText: String?, minutes: Int) {
         nm.cancel(ID_SESSION)
         when {
-            completed -> post(ID_SESSION_RESULT, base(CH_PROGRESS, "Session complete", "+$xp XP and +$coins coins. Nice focus.", null, ID_SESSION_RESULT))
+            completed -> post(ID_SESSION_RESULT, base(CH_PROGRESS, "You took back $minutes minutes", "+$xp XP and +$coins coins. This giant's down.", null, ID_SESSION_RESULT))
             feeText != null -> post(ID_SESSION_RESULT, base(CH_JAR, "Session ended early", "$feeText went into your jar.", ExternalDestination.REWARDS, ID_SESSION_RESULT))
         }
     }
 
     override fun goalWarning(usedMs: Long, goalMs: Long, reached: Boolean) {
-        val title = if (reached) "You've reached today's goal" else "Close to your goal"
-        val text = if (reached) "${formatDuration(usedMs)} today. Anything more counts against your streak."
-        else "${formatDuration(usedMs)} of ${formatDuration(goalMs)} used today."
+        val title = if (reached) "Hold the line" else "Stand your ground"
+        val text = if (reached) "You've reached today's goal, with ${formatDuration(usedMs)} of screen time. Anything more counts against your streak."
+        else "${formatDuration(goalMs - usedMs)} left of today's ${formatDuration(goalMs)}."
         post(ID_GOAL, base(CH_PROGRESS, title, text, null, ID_GOAL))
     }
 

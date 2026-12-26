@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
@@ -12,13 +13,19 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
@@ -29,6 +36,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -48,6 +57,8 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,8 +78,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -76,12 +89,11 @@ import androidx.compose.ui.unit.sp
 import app.unscroll.core.formatTimeOfDay
 import app.unscroll.domain.block.Schedules
 import app.unscroll.platform.PlatformBridge
-import app.unscroll.ui.giant.OnPanel
 import app.unscroll.ui.theme.AppIcons
 import app.unscroll.ui.theme.Gaps
 import app.unscroll.ui.theme.LocalGameColors
 import app.unscroll.ui.theme.LocalScene
-import app.unscroll.ui.theme.domeShape
+import app.unscroll.ui.theme.OnGround
 import app.unscroll.ui.theme.headingStyle
 import kotlinx.datetime.DayOfWeek
 
@@ -178,12 +190,16 @@ fun AppIcon(packageName: String, label: String, size: Dp = 40.dp) {
 @Composable
 fun Fact(value: String, label: String, modifier: Modifier = Modifier, icon: @Composable () -> Unit) {
     Column(modifier) {
-        Text(value, style = MaterialTheme.typography.headlineMedium, maxLines = 1)
+        Text(value, style = MaterialTheme.typography.headlineLarge, maxLines = 1)
         Spacer(Modifier.height(2.dp))
         // With a large font the label goes under the icon.
         FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             icon()
-            Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // Up to where the longest word still fits a third of a small phone.
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, minOf(density.fontScale, 1.6f))) {
+                Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }
@@ -192,25 +208,91 @@ fun Fact(value: String, label: String, modifier: Modifier = Modifier, icon: @Com
 fun Fact(value: String, label: String, icon: ImageVector, tint: Color, modifier: Modifier = Modifier) =
     Fact(value, label, modifier) { Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(17.dp)) }
 
-/** The number a screen is about. Shrinks to stay on one line, however long the time or large the font. */
+/**
+ * The message a screen is about, as large as it goes: \n decides the lines, and the longest one fills the width. Doesn't
+ * grow with the system font size, since it's far larger than any text already.
+ */
+@Composable
+fun Headline(text: String, modifier: Modifier = Modifier, max: Dp = 92.dp) {
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.displayLarge
+    val density = LocalDensity.current
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val wanted = remember(text, style, constraints.maxWidth, density) {
+            val reference = with(density) { 100.dp.toSp() }
+            val widest = measurer.measure(text, style.copy(fontSize = reference), softWrap = false).size.width
+            // A little less than fits, since glyphs don't scale perfectly.
+            100.dp * (constraints.maxWidth / widest.coerceAtLeast(1).toFloat()) * 0.985f
+        }
+        // A very long app name wraps rather than shrink the message to nothing.
+        val size = wanted.coerceIn(minOf(44.dp, max), max)
+        Text(
+            text,
+            style = style.copy(fontSize = with(density) { size.toSp() }, lineHeight = 1.06.em),
+            softWrap = wanted < size,
+            modifier = Modifier.semantics { heading() },
+        )
+    }
+}
+
+/** A number to act on, such as a countdown. Shrinks to stay on one line, however long the time or large the font. */
 @Composable
 fun BigNumber(text: String, modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.typography.displayLarge) {
     BasicText(
         text,
         modifier = modifier,
-        style = style.copy(color = LocalContentColor.current, lineHeight = 1.05.em, fontFeatureSettings = "tnum"),
+        style = style.copy(color = LocalContentColor.current, lineHeight = 1.em),
         maxLines = 1,
         autoSize = TextAutoSize.StepBased(minFontSize = 20.sp, maxFontSize = style.fontSize, stepSize = 1.sp),
     )
 }
 
-/** A card in the giant's colour, for the one thing on a screen to act on. Its main button is the sun. */
+/** A dark card on a light page, for what the page is about. */
 @Composable
-fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Surface(modifier.fillMaxWidth(), shape = domeShape(40, 18), color = LocalScene.current.panel) {
-        OnPanel { Column(Modifier.padding(horizontal = 18.dp, vertical = 20.dp), content = content) }
+fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = OnGround {
+    Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerLowest) {
+        Column(Modifier.padding(horizontal = 18.dp, vertical = 20.dp), content = content)
     }
 }
+
+/** The one next move on a screen, in the colour of the hero's cloak. */
+@Composable
+fun ActionButton(text: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+    val scene = LocalScene.current
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        colors = ButtonDefaults.buttonColors(containerColor = scene.cloak, contentColor = scene.onCloak),
+        modifier = modifier.heightIn(min = 56.dp),
+    ) { Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center) }
+}
+
+/**
+ * A tab: a scene at the top, and below it the ground you stand on.
+ *
+ * @param lightHeader whether the top of the header needs a light clock and battery.
+ */
+@Composable
+fun GroundPage(lightHeader: Boolean, header: @Composable () -> Unit, content: LazyListScope.() -> Unit) {
+    val list = rememberLazyListState()
+    val statusBar = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    // Once the sky has scrolled away, the clock and battery stand on the ground.
+    val skyGone by remember { derivedStateOf { list.firstVisibleItemIndex > 0 } }
+    SystemBars(lightStatus = lightHeader || skyGone)
+    OnGround {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = Gaps.xl)) {
+                item { header() }
+                content()
+            }
+            if (skyGone) Box(Modifier.fillMaxWidth().height(statusBar).background(MaterialTheme.colorScheme.background))
+        }
+    }
+}
+
+/** One thing on a [GroundPage], with the space above it. */
+fun LazyListScope.section(key: Any? = null, gap: Dp = Gaps.m, content: @Composable () -> Unit) =
+    item(key) { Column(Modifier.padding(horizontal = Gaps.screen).padding(top = gap)) { content() } }
 
 @Composable
 fun Hearts(lives: Int, max: Int, size: Dp = 18.dp) {
@@ -338,20 +420,20 @@ fun Stepper(value: Int, onChange: (Int) -> Unit, range: IntRange, step: Int = 1,
     }
 }
 
-/** One of a few short choices that share a row equally, shaped like the giant's head. */
+/** One of a few short choices that share a row equally. */
 @Composable
 fun RowScope.Pebble(label: String, selected: Boolean, spoken: String = label, role: Role = Role.RadioButton, height: Dp = 54.dp, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Box(
-        Modifier.weight(1f).height(height).clip(domeShape(24, 12))
-            .background(if (selected) scheme.primary else scheme.surfaceContainerHigh)
+        Modifier.weight(1f).height(height).clip(CircleShape)
+            .background(if (selected) scheme.inverseSurface else scheme.surfaceContainerHigh)
             .selectable(selected, role = role, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             label,
             style = headingStyle,
-            color = if (selected) scheme.onPrimary else scheme.onSurface,
+            color = if (selected) scheme.inverseOnSurface else scheme.onSurface,
             maxLines = 1,
             modifier = Modifier.semantics { contentDescription = spoken },
         )
